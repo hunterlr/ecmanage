@@ -6,6 +6,7 @@ import com.lingxiao.modules.cms.entity.CmsContentExt;
 import com.lingxiao.modules.cms.mapper.CmsContentExtMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -24,6 +25,7 @@ import java.util.Map;
  * 不应让整篇内容打不开。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.cms.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class CmsContentExtService {

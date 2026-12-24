@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.lingxiao.modules.workflow.dto.StartBusinessRequest;
 import com.lingxiao.modules.workflow.service.WfBusinessService;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -57,6 +58,7 @@ import java.util.TreeSet;
  * 分页查询显式排除该列，避免一页几十篇正文把内存和网络拖慢。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.cms.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class CmsArticleService {

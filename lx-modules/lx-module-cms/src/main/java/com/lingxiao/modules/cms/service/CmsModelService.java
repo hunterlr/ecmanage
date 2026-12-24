@@ -16,6 +16,7 @@ import com.lingxiao.modules.cms.mapper.CmsModelMapper;
 import com.lingxiao.modules.cms.mapper.CmsPageMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -42,6 +43,7 @@ import java.util.Set;
  * {@code cms_content_ext.ext_json}，新增字段不需要改业务表。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.cms.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class CmsModelService {

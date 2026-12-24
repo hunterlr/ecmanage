@@ -2,6 +2,7 @@ package com.lingxiao.modules.member.oauth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -26,6 +27,7 @@ import java.util.Map;
  * 不把上游 HTML 错误页或密钥拼进响应。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.member.enabled", havingValue = "true")
 @Component
 public class OAuthHttpClient {
 

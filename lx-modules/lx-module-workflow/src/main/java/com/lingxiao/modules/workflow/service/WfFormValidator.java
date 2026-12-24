@@ -8,6 +8,7 @@ import com.lingxiao.modules.workflow.dto.FormOption;
 import com.lingxiao.modules.workflow.dto.FormSchema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -31,6 +32,7 @@ import java.util.regex.PatternSyntaxException;
  * 或前端版本不一致时，脏值不能进流程变量。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.workflow.enabled", havingValue = "true")
 @Component
 @RequiredArgsConstructor
 public class WfFormValidator {

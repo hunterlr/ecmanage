@@ -1,5 +1,6 @@
 package com.lingxiao.modules.member.oauth;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import java.util.Map;
  * 国外：GitHub / GitLab / Google / Microsoft / Apple / Facebook / X / LinkedIn /
  * Discord / LINE / Kakao / Naver / Amazon / Yahoo / Reddit / Slack / Twitch / Spotify。</p>
  */
+@ConditionalOnProperty(name = "lx.module.modules.member.enabled", havingValue = "true")
 @Component
 public class MemberOAuthProviderRegistry {
 

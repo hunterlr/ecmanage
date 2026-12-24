@@ -155,11 +155,12 @@ const avatarUrl = computed(() => resolveAssetUrl(auth.avatar))
 /* ==================== 站内信 ==================== */
 const unread = ref(0)
 const messages = ref([])
-// 工作流模块关闭时接口 404，这里静默隐藏铃铛
-const messageEnabled = ref(true)
+// 工作流模块关闭时接口 404，这里不再轮询并隐藏铃铛
+const messageEnabled = ref(appStore.isModuleEnabled('workflow'))
 let pollTimer = null
 
 async function refreshUnread() {
+  if (!messageEnabled.value) return
   try {
     unread.value = (await unreadMessageCount()) || 0
   } catch (e) {

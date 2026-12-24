@@ -16,6 +16,7 @@ import com.lingxiao.modules.cms.mapper.CmsPreviewTicketMapper;
 import com.lingxiao.modules.cms.support.CmsTemplates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +37,7 @@ import java.util.UUID;
  * </ul>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.cms.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class CmsPreviewTicketService {

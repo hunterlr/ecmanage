@@ -39,6 +39,7 @@ import com.lingxiao.modules.cms.mapper.CmsTagMapper;
 import com.lingxiao.modules.cms.support.CmsTemplates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -62,6 +63,7 @@ import java.util.stream.Collectors;
  * <p><b>预览：</b>票据一次性消费，消费成功才返回草稿；不累加阅读量。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.cms.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class CmsPortalContentService {

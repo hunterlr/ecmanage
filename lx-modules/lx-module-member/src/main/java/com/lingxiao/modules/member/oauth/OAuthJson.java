@@ -2,6 +2,7 @@ package com.lingxiao.modules.member.oauth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -17,6 +18,7 @@ import java.util.Map;
  * <p>各家用户信息字段层级不同（{@code data.open_id}、{@code images[0].url}、
  * {@code response.nickname}），统一用点路径读取，避免每个 Provider 写一套 Map 断言。</p>
  */
+@ConditionalOnProperty(name = "lx.module.modules.member.enabled", havingValue = "true")
 @Component
 @RequiredArgsConstructor
 public class OAuthJson {

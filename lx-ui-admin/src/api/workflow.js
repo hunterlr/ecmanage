@@ -157,8 +157,9 @@ export function listMessages(params) {
   return http.get('/admin/workflow/message/list', { params })
 }
 
+/** silent：工作流模块关闭时接口 404，由铃铛自行隐藏，不弹全局错误提示。 */
 export function unreadMessageCount() {
-  return http.get('/admin/workflow/message/unread-count')
+  return http.get('/admin/workflow/message/unread-count', { silent: true })
 }
 
 export function readMessage(msgId) {

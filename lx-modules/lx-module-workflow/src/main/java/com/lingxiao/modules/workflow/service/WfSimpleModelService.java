@@ -14,6 +14,7 @@ import com.lingxiao.modules.workflow.entity.WfProcessDef;
 import com.lingxiao.modules.workflow.mapper.WfProcessDefMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -32,6 +33,7 @@ import java.util.regex.Pattern;
  * 不在简易模型里，需要这些能力请用专业模式（bpmn-js）。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.workflow.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class WfSimpleModelService {

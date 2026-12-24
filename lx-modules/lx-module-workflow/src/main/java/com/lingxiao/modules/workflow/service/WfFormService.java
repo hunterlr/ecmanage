@@ -23,6 +23,7 @@ import com.lingxiao.modules.workflow.mapper.WfInstanceFormMapper;
 import com.lingxiao.modules.workflow.mapper.WfProcessDefMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -41,6 +42,7 @@ import java.util.stream.Collectors;
  * 是已发布快照。发起流程只认已发布快照，所以“改了一半没发布”不会影响新单。</p>
  */
 @Slf4j
+@ConditionalOnProperty(name = "lx.module.modules.workflow.enabled", havingValue = "true")
 @Service
 @RequiredArgsConstructor
 public class WfFormService {
