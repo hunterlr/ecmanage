@@ -116,7 +116,7 @@ export default {
     submit: 'Sign in',
     submitting: 'Signing in…',
     remember: 'Remember username',
-    defaultAccount: 'Default account admin / admin123',
+    defaultAccount: 'Default account admin',
     success: 'Signed in',
     usernameRequired: 'Please enter the username',
     passwordRequired: 'Please enter the password',

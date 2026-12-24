@@ -119,7 +119,7 @@ export default {
     submit: '登 录',
     submitting: '登录中…',
     remember: '记住用户名',
-    defaultAccount: '默认账号 admin / admin123',
+    defaultAccount: '默认账号 admin',
     success: '登录成功',
     usernameRequired: '请输入用户名',
     passwordRequired: '请输入密码',

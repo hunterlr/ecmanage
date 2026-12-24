@@ -59,7 +59,7 @@
 
         <div class="login-extra">
           <el-checkbox v-model="remember">{{ t('login.remember') }}</el-checkbox>
-          <span class="text-secondary">{{ t('login.defaultAccount') }}</span>
+          <span v-if="showDefaultAccount" class="text-secondary">{{ t('login.defaultAccount') }}</span>
         </div>
       </div>
 
@@ -96,6 +96,9 @@ const { t } = useI18n()
 const formRef = ref(null)
 const loading = ref(false)
 const remember = ref(localStorage.getItem('lx-admin-remember') !== '0')
+
+// 默认账号提示默认关闭；开发需要时在 .env.development 设 VITE_LOGIN_SHOW_DEFAULT_ACCOUNT=true
+const showDefaultAccount = import.meta.env.VITE_LOGIN_SHOW_DEFAULT_ACCOUNT === 'true'
 
 // 品牌名 / 版本来自后端 lx.app.*，这里只做展示；接口没返回时用语言包兜底
 const brandTitle = computed(() => appName() || t('login.brandTitle'))
