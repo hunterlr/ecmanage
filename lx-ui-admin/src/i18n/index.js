@@ -3,6 +3,44 @@ import zhCN from './zh-CN'
 import enUS from './en-US'
 
 /**
+ * 二开模块文案合并。
+ *
+ * <p>下游项目把自己的文案放在 {@code src/i18n/modules/<模块>.zh-CN.js} 与
+ * {@code <模块>.en-US.js}（默认导出与语言包同结构），这里按文件名后缀自动并入。
+ * 这样二开只新增文件、不改共享的 {@code zh-CN.js} / {@code en-US.js}，
+ * 升级基座时不会在语言包上冲突；同名 key 以模块文件为准。</p>
+ */
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function deepMerge(target, source) {
+  if (!isPlainObject(source)) return target
+  for (const key of Object.keys(source)) {
+    const value = source[key]
+    if (isPlainObject(value)) {
+      if (!isPlainObject(target[key])) target[key] = {}
+      deepMerge(target[key], value)
+    } else {
+      target[key] = value
+    }
+  }
+  return target
+}
+
+const moduleFiles = import.meta.glob('./modules/*.js', { eager: true })
+
+function withModuleMessages(base, locale) {
+  const merged = deepMerge({}, base)
+  const suffix = `.${locale}.js`
+  Object.keys(moduleFiles)
+    .filter((path) => path.endsWith(suffix))
+    .sort()
+    .forEach((path) => deepMerge(merged, moduleFiles[path].default || {}))
+  return merged
+}
+
+/**
  * 前端多语言装配。
  *
  * <p>设计约定（与 docs/23 一致）：</p>
@@ -56,8 +94,8 @@ const i18n = createI18n({
   locale: resolveInitialLocale(),
   fallbackLocale: DEFAULT_LOCALE,
   messages: {
-    'zh-CN': zhCN,
-    'en-US': enUS
+    'zh-CN': withModuleMessages(zhCN, 'zh-CN'),
+    'en-US': withModuleMessages(enUS, 'en-US')
   },
   // 缺 key 时静默回退：产品要求“不白屏、不显示键名”，
   // 覆盖率由 scripts/check-i18n-keys.mjs 在开发期兜住。
