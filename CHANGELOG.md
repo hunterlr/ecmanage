@@ -1,5 +1,17 @@
 # 更新日志
 
+## v1.5.1
+
+### 新增
+
+- 个人中心「编辑资料」头像支持 1:1 裁剪：`POST /api/admin/file/{fileId}/avatar-crop`，个人自助、不要求文件中心权限，生成新文件不改原图。
+
+### 修复
+
+- 前端语言包自检 `scripts/check-i18n-keys.mjs` 合并 `src/i18n/modules/*.zh-CN.js` / `*.en-US.js`，二开模块文案不再被误报为 missing。
+- 补齐 `V56__workflow_simple_model.sql` 的 PostgreSQL / 达梦平行脚本（此前只有 MySQL）。
+- `AGENTS.md` 迁移编号说明更新：历史顺序号到 V58，之后用 12 位时间戳并跑校验脚本。
+
 ## v1.5.0
 
 ### 新增
