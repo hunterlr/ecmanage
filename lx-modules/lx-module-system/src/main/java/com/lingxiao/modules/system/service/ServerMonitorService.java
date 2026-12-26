@@ -13,8 +13,11 @@ import java.lang.management.RuntimeMXBean;
 import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Method;
 import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileStore;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -82,6 +85,15 @@ public class ServerMonitorService {
         memory.setTotal(total);
         memory.setFree(free);
         memory.setUsed(Math.max(total - free, 0));
+
+        // Linux 下 getFreePhysicalMemorySize 取的是 /proc/meminfo 的 MemFree，不含可回收的文件缓存，
+        // 缓存多的时候会把大量内存算成已用。改用内核给出的 MemAvailable（已扣掉可回收部分），
+        // 面板才和 free 命令的「可用内存」一致。其他系统读不到这个文件，保持原来的算法。
+        Long available = readMemAvailable(Paths.get("/proc/meminfo"), total);
+        if (available != null) {
+            memory.setFree(available);
+            memory.setUsed(Math.max(total - available, 0));
+        }
         memory.setUsage(percent(memory.getUsed(), total));
 
         long swapTotal = osBean.getTotalSwapSpaceSize();
@@ -89,6 +101,36 @@ public class ServerMonitorService {
         memory.setSwapTotal(Math.max(swapTotal, 0));
         memory.setSwapUsed(Math.max(swapTotal - swapFree, 0));
         return memory;
+    }
+
+    /**
+     * 从 meminfo 文件里读取 MemAvailable 并换算成字节。
+     *
+     * <p>Linux 内核格式为 {@code MemAvailable:   123456 kB}。文件不存在、读不到、
+     * 没有这一行或内容格式不对时返回 null，由调用方退回原本的算法。</p>
+     *
+     * @return 可用内存字节数，最大不超过 total；不可用时返回 null
+     */
+    static Long readMemAvailable(Path meminfoPath, long total) {
+        if (meminfoPath == null || total <= 0 || !Files.isReadable(meminfoPath)) {
+            return null;
+        }
+        try {
+            for (String line : Files.readAllLines(meminfoPath, StandardCharsets.UTF_8)) {
+                if (!line.startsWith("MemAvailable:")) {
+                    continue;
+                }
+                String[] parts = line.substring("MemAvailable:".length()).trim().split("\\s+");
+                if (parts.length == 0) {
+                    return null;
+                }
+                long bytes = Long.parseLong(parts[0]) * 1024L;
+                return Math.min(Math.max(bytes, 0), total);
+            }
+        } catch (Exception e) {
+            log.debug("读取 {} 的 MemAvailable 失败: {}", meminfoPath, e.getMessage());
+        }
+        return null;
     }
 
     private ServerInfoVO.Jvm readJvm() {
