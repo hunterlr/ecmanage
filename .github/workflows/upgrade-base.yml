@@ -1,0 +1,125 @@
+name: Upgrade base
+
+# 定时（每周一 02:00 UTC）或手动触发：把基座 lingxiao 的最新 tag 合并进本仓库，校验并开 PR。
+# - 合并有冲突：任务失败并打印冲突文件，按 docs/35 在本地用 tools/upgrade-from-base.ps1 处理
+# - 合并成功但校验/测试失败：仍推送分支并开 Draft PR，等待人工修复
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '基座 tag 或分支，留空使用最新 v* tag'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upgrade-base
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Merge upstream
+        id: merge
+        env:
+          INPUT_REF: ${{ github.event.inputs.ref }}
+        run: |
+          set -u
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/hunterlr/lingxiao.git 2>/dev/null || true
+          git fetch upstream --tags
+
+          REF="${INPUT_REF:-}"
+          if [ -z "$REF" ]; then
+            REF=$(git ls-remote --tags --refs upstream 'v*' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -n 1)
+          fi
+          if [ -z "$REF" ]; then
+            echo "没有找到基座 tag，退出"
+            exit 1
+          fi
+          BRANCH="chore/upgrade-base-$(date +%Y%m%d-%H%M)"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "目标基座版本：$REF，分支：$BRANCH"
+
+          git checkout -b "$BRANCH"
+          if git merge --no-edit "$REF"; then
+            echo "conflict=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "conflict=1" >> "$GITHUB_OUTPUT"
+            echo "::error::合并 $REF 存在冲突，请按 docs/35 在本地处理："
+            git diff --name-only --diff-filter=U | tee conflicts.txt || true
+            git merge --abort || true
+            exit 1
+          fi
+
+      - name: Check migration versions
+        id: migrations
+        if: steps.merge.outputs.conflict == '0'
+        continue-on-error: true
+        run: node tools/check-migration-versions.mjs
+
+      - name: Backend tests
+        id: tests
+        if: steps.merge.outputs.conflict == '0'
+        continue-on-error: true
+        run: mvn -B -ntp test
+
+      - name: Push upgrade branch
+        if: steps.merge.outputs.conflict == '0'
+        run: git push -u origin "HEAD:refs/heads/${{ steps.merge.outputs.branch }}"
+
+      - name: Create or update pull request
+        if: steps.merge.outputs.conflict == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: ${{ steps.merge.outputs.ref }}
+          BRANCH: ${{ steps.merge.outputs.branch }}
+          MIGRATION_RESULT: ${{ steps.migrations.outcome }}
+          TEST_RESULT: ${{ steps.tests.outcome }}
+        run: |
+          DRAFT=""
+          if [ "$MIGRATION_RESULT" != "success" ] || [ "$TEST_RESULT" != "success" ]; then
+            DRAFT="--draft"
+          fi
+          BODY="自动合并基座 lingxiao 的 $REF。
+
+          - 迁移版本校验：${MIGRATION_RESULT}
+          - 后端测试：${TEST_RESULT}
+
+          合并前请确认：
+          1. `lx-modules/lx-module-ec/pom.xml` 的 parent 版本已跟随基座版本号；
+          2. 若基座调整了模块关闭方式或共享文件约定，按 docs/32、docs/35 检查。"
+          gh pr create --base main --head "$BRANCH" \
+            --title "chore: 升级基座到 $REF" \
+            --body "$BODY" $DRAFT
+
+      - name: Fail when checks failed
+        if: steps.merge.outputs.conflict == '0' && (steps.migrations.outcome != 'success' || steps.tests.outcome != 'success')
+        run: |
+          echo "::error::基座 ${{ steps.merge.outputs.ref }} 已合并并开了 Draft PR，但校验或测试未通过，请查看上方日志。"
+          exit 1
