@@ -8,7 +8,7 @@
     @update:model-value="(v) => emit('update:modelValue', v)"
   >
     <div class="crop-toolbar">
-      <el-radio-group v-model="ratioKey" size="small" @change="applyRatio">
+      <el-radio-group v-if="!lockRatio" v-model="ratioKey" size="small" @change="applyRatio">
         <el-radio-button v-for="item in ratioOptions" :key="item.key" :value="item.key">
           {{ item.label }}
         </el-radio-button>
@@ -63,7 +63,11 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   /** 原图地址（不带 size 参数，保证坐标与原图像素一致） */
   src: { type: String, default: '' },
-  loading: { type: Boolean, default: false }
+  loading: { type: Boolean, default: false },
+  /** 打开时默认比例：free / 1:1 / 4:3 / 16:9 / 3:4 */
+  initialRatio: { type: String, default: 'free' },
+  /** 锁定比例：隐藏比例按钮，始终按 initialRatio 框选（头像传 1:1） */
+  lockRatio: { type: Boolean, default: false }
 })
 const emit = defineEmits(['update:modelValue', 'confirm'])
 const { t } = useI18n()
@@ -87,7 +91,10 @@ const ratioOptions = computed(() => [
   { key: '16:9', label: '16:9', value: 16 / 9 },
   { key: '3:4', label: '3:4', value: 3 / 4 }
 ])
-const currentRatio = computed(() => ratioOptions.value.find((item) => item.key === ratioKey.value)?.value ?? null)
+const currentRatio = computed(() => {
+  const key = props.lockRatio ? props.initialRatio : ratioKey.value
+  return ratioOptions.value.find((item) => item.key === key)?.value ?? null
+})
 const sel = computed(() => ({
   w: Math.max(1, Math.round(rect.w / scale.value)),
   h: Math.max(1, Math.round(rect.h / scale.value))
@@ -111,7 +118,7 @@ watch(
     ready.value = false
     natural.w = 0
     natural.h = 0
-    ratioKey.value = 'free'
+    ratioKey.value = props.initialRatio || 'free'
   }
 )
 

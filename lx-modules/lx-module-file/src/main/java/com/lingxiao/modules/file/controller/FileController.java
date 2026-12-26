@@ -76,6 +76,17 @@ public class FileController {
         return R.ok(fileService.upload(file, "avatar", null));
     }
 
+    /**
+     * 裁剪头像（个人中心自助，不校验 {@code platform:file:upload}）：
+     * 只允许图片，按原图像素坐标裁剪并生成新文件，前端把新 fileId 写回头像。
+     */
+    @Log(title = "头像裁剪", businessType = BusinessType.INSERT)
+    @PostMapping("/{fileId}/avatar-crop")
+    public R<FileVO> cropAvatar(@PathVariable Long fileId, @Valid @RequestBody CropRequest request) {
+        return R.ok(fileService.cropAvatar(fileId, request.getX(), request.getY(),
+                request.getWidth(), request.getHeight()));
+    }
+
     @RequiresPermission("platform:file:list")
     @GetMapping("/list")
     public R<PageResult<FileVO>> list(@RequestParam(defaultValue = "1") long pageNum,

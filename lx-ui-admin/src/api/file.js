@@ -72,6 +72,14 @@ export function cropFile(fileId, region) {
   return http.post(`/admin/file/${fileId}/crop`, region)
 }
 
+/**
+ * 裁剪头像（个人中心自助，不要求文件中心权限）：生成新文件，写回头像用其 fileId。
+ * @param {{ x: number, y: number, width: number, height: number }} region
+ */
+export function cropAvatar(fileId, region) {
+  return http.post(`/admin/file/${fileId}/avatar-crop`, region)
+}
+
 /* ==================== 文件目录 ==================== */
 
 export function listFileFolders() {
