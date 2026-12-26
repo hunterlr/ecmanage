@@ -4,15 +4,51 @@ import { pathToFileURL } from 'node:url'
 
 /**
  * 语言包自检（本地 / CI 都可跑）：
- *   1. zh-CN 与 en-US 的键集合必须完全一致；
- *   2. 源码里 t('xxx') 引用的键必须在 zh-CN 里存在；
+ *   1. zh-CN 与 en-US 的键集合必须完全一致（含 src/i18n/modules/*.zh-CN.js / *.en-US.js）；
+ *   2. 源码里 t('xxx') 引用的键必须在合并后的 zh-CN 里存在；
  *   3. 打印未被引用的键（动态拼接的键会误报，仅提示）。
- *
  * 用法：node scripts/check-i18n-keys.mjs
  */
 const root = path.resolve('src')
-const zh = (await import(pathToFileURL(path.join(root, 'i18n/zh-CN.js')).href)).default
-const en = (await import(pathToFileURL(path.join(root, 'i18n/en-US.js')).href)).default
+const i18nDir = path.join(root, 'i18n')
+const modulesDir = path.join(i18nDir, 'modules')
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function deepMerge(target, source) {
+  if (!isPlainObject(source)) return target
+  for (const key of Object.keys(source)) {
+    const value = source[key]
+    if (isPlainObject(value)) {
+      if (!isPlainObject(target[key])) target[key] = {}
+      deepMerge(target[key], value)
+    } else {
+      target[key] = value
+    }
+  }
+  return target
+}
+
+/** 读取某语言合并后的语言包：共享 zh-CN.js / en-US.js + modules/*.<locale>.js（同名以模块为准） */
+async function loadMessages(locale) {
+  const base = (await import(pathToFileURL(path.join(i18nDir, `${locale}.js`)).href)).default
+  const merged = deepMerge({}, base)
+  if (fs.existsSync(modulesDir)) {
+    const moduleFiles = fs.readdirSync(modulesDir)
+      .filter((name) => name.endsWith(`.${locale}.js`))
+      .sort()
+    for (const name of moduleFiles) {
+      const mod = (await import(pathToFileURL(path.join(modulesDir, name)).href)).default
+      deepMerge(merged, mod || {})
+    }
+  }
+  return merged
+}
+
+const zh = await loadMessages('zh-CN')
+const en = await loadMessages('en-US')
 
 const dottedLeaves = new Set()
 function flatten(object, prefix = '', result = new Map()) {
@@ -22,7 +58,7 @@ function flatten(object, prefix = '', result = new Map()) {
       flatten(value, full, result)
     } else {
       // vue-i18n 把点号当路径分隔符；叶子键自身带点会让 t() 永远取不到，
-      // 只能静默回退到数据库原文（参数名乱码就是这么来的）。
+      // 只能静默回退到数据库原文（参数名乱码就是这么来的）
       if (key.includes('.')) dottedLeaves.add(full)
       result.set(full, value)
     }
@@ -54,7 +90,7 @@ walk(root)
 const used = new Set()
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8')
-  // 只收集完整的键名；t('page.job.' + preset.key) 这类动态拼接不参与“缺失”判断
+  // 只收集完整的键名；t('page.job.' + preset.key) 这类动态拼接不参与“缺失”判定
   for (const match of text.matchAll(/\bt\(\s*'([A-Za-z0-9_.:]+)'\s*[,)]/g)) used.add(match[1])
   for (const match of text.matchAll(/titleKey:\s*'([A-Za-z0-9_.:]+)'/g)) used.add(match[1])
 }
