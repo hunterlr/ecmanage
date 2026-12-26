@@ -1560,6 +1560,8 @@ export default {
       avatarRemove: '移除',
       avatarTip: '支持 JPG / PNG / GIF / WEBP / BMP，建议 200×200 以上，单个文件不超过系统上限',
       chooseFromLibrary: '从库选择',
+      avatarCrop: '裁剪',
+      avatarCropped: '头像已裁剪，保存后生效',
       avatarUploaded: '头像已上传，保存后生效',
       loginAccount: '登录账号',
       nickname: '昵称',

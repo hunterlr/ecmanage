@@ -534,9 +534,34 @@ public class FileService {
     @Transactional(rollbackFor = Exception.class)
     public FileVO crop(Long fileId, int x, int y, int width, int height) {
         SysFile file = getEntity(fileId);
+        String display = displayNameOf(file);
+        long folderId = file.getFolderId() == null ? 0L : file.getFolderId();
+        return doCrop(file, x, y, width, height, file.getBizType(), folderId,
+                "裁剪自「" + display + "」", "只有图片支持裁剪");
+    }
+
+    /**
+     * 裁剪头像（个人中心自助）：不校验 {@code platform:file:upload}，
+     * 改头像属于个人自助能力；只允许图片，生成新文件（bizType=avatar、未分类），
+     * 前端把新 fileId 写回 {@code sys_user.avatar}，原图不动。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public FileVO cropAvatar(Long fileId, int x, int y, int width, int height) {
+        SysFile file = getEntity(fileId);
+        String display = displayNameOf(file);
+        return doCrop(file, x, y, width, height, "avatar", 0L,
+                "头像裁剪自「" + display + "」", "头像只支持图片文件");
+    }
+
+    private String displayNameOf(SysFile file) {
+        return StringUtils.hasText(file.getDisplayName()) ? file.getDisplayName() : file.getOriginalName();
+    }
+
+    private FileVO doCrop(SysFile file, int x, int y, int width, int height,
+                          String bizType, long folderId, String remark, String nonImageMessage) {
         String ext = file.getExt() == null ? "" : file.getExt().toLowerCase(Locale.ROOT);
         if (!IMAGE_EXTENSIONS.contains(ext)) {
-            throw new ServiceException(ErrorCode.BAD_REQUEST, "只有图片支持裁剪");
+            throw new ServiceException(ErrorCode.BAD_REQUEST, nonImageMessage);
         }
         byte[] bytes;
         try {
@@ -553,11 +578,8 @@ public class FileService {
         if (cropped == null || cropped.length == 0) {
             throw new ServiceException(ErrorCode.BAD_REQUEST, "该图片格式不支持裁剪（仅支持 jpg / png / gif / bmp）");
         }
-        String display = StringUtils.hasText(file.getDisplayName()) ? file.getDisplayName() : file.getOriginalName();
-        String newName = stripExtension(display) + "-crop." + ext;
-        long folderId = file.getFolderId() == null ? 0L : file.getFolderId();
-        return store(cropped, newName, ext, file.getMime(), file.getBizType(),
-                "裁剪自「" + display + "」", folderId, fileId);
+        String newName = stripExtension(displayNameOf(file)) + "-crop." + ext;
+        return store(cropped, newName, ext, file.getMime(), bizType, remark, folderId, file.getFileId());
     }
 
     private long normalizeFolderId(Long folderId) {

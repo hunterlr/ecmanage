@@ -84,6 +84,9 @@
               <el-button v-hasPerm="'platform:file:list'" size="small" @click="avatarPickVisible = true">
                 {{ t('page.profile.chooseFromLibrary') }}
               </el-button>
+              <el-button v-if="canCropAvatar" size="small" :icon="Scissor" @click="avatarCropVisible = true">
+                {{ t('page.profile.avatarCrop') }}
+              </el-button>
               <el-button v-if="profileForm.avatar" size="small" link type="danger" @click="clearAvatar">
                 {{ t('page.profile.avatarRemove') }}
               </el-button>
@@ -150,6 +153,14 @@
     biz-type="avatar"
     @select="onAvatarPicked"
   />
+  <ImageCropDialog
+    v-model="avatarCropVisible"
+    :src="avatarCropSrc"
+    :loading="avatarCropping"
+    initial-ratio="1:1"
+    lock-ratio
+    @confirm="handleAvatarCrop"
+  />
 </template>
 
 <script setup>
@@ -157,12 +168,13 @@ import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Edit, Lock } from '@element-plus/icons-vue'
+import { Edit, Lock, Scissor } from '@element-plus/icons-vue'
 import { changePassword } from '@/api/auth'
-import { uploadAvatar } from '@/api/file'
+import { cropAvatar, uploadAvatar } from '@/api/file'
 import { useAuthStore } from '@/store/auth'
 import { resolveAssetUrl } from '@/utils/asset'
 import MediaLibraryDialog from '@/components/MediaLibraryDialog.vue'
+import ImageCropDialog from '@/components/ImageCropDialog.vue'
 
 /**
  * 个人中心。
@@ -181,6 +193,11 @@ const profileVisible = ref(false)
 const profileSaving = ref(false)
 const avatarUploading = ref(false)
 const avatarPickVisible = ref(false)
+const avatarCropVisible = ref(false)
+const avatarCropping = ref(false)
+/** 只有库内图片（纯数字 fileId）能裁剪；外链不支持 */
+const canCropAvatar = computed(() => /^\d+$/.test(String(profileForm.avatar || '').trim()))
+const avatarCropSrc = computed(() => resolveAssetUrl(profileForm.avatar))
 const profileFormRef = ref()
 const profileForm = reactive({ nickname: '', avatar: '', email: '', phone: '' })
 
@@ -208,6 +225,21 @@ function clearAvatar() {
 function onAvatarPicked(file) {
   if (file && file.fileId) {
     profileForm.avatar = String(file.fileId)
+  }
+}
+
+/** 裁剪头像（1:1）：后端生成新文件并返回新 fileId，保存资料后生效 */
+async function handleAvatarCrop(region) {
+  avatarCropping.value = true
+  try {
+    const result = await cropAvatar(profileForm.avatar, region)
+    profileForm.avatar = String(result.fileId || '')
+    avatarCropVisible.value = false
+    ElMessage.success(t('page.profile.avatarCropped'))
+  } catch (e) {
+    // 统一错误提示由 axios 拦截器弹出
+  } finally {
+    avatarCropping.value = false
   }
 }
 

@@ -1558,6 +1558,8 @@ export default {
       avatarRemove: 'Remove',
       avatarTip: 'JPG / PNG / GIF / WEBP / BMP; 200×200 or larger recommended, within the system size limit',
       chooseFromLibrary: 'From library',
+      avatarCrop: 'Crop',
+      avatarCropped: 'Avatar cropped; save to apply',
       avatarUploaded: 'Avatar uploaded; save to apply',
       loginAccount: 'Login account',
       nickname: 'Nickname',
