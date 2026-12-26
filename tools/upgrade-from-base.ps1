@@ -1,4 +1,4 @@
-# 从基座（lingxiao）升级到当前项目。
+﻿# 从基座（lingxiao）升级到当前项目。
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File tools\upgrade-from-base.ps1
