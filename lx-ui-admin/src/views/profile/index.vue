@@ -81,6 +81,9 @@
               >
                 <el-button size="small" :loading="avatarUploading">{{ t('page.profile.avatarUpload') }}</el-button>
               </el-upload>
+              <el-button v-hasPerm="'platform:file:list'" size="small" @click="avatarPickVisible = true">
+                {{ t('page.profile.chooseFromLibrary') }}
+              </el-button>
               <el-button v-if="profileForm.avatar" size="small" link type="danger" @click="clearAvatar">
                 {{ t('page.profile.avatarRemove') }}
               </el-button>
@@ -141,6 +144,12 @@
       </template>
     </el-dialog>
   </div>
+  <MediaLibraryDialog
+    v-model="avatarPickVisible"
+    :title="t('mediaPicker.dialogTitle')"
+    biz-type="avatar"
+    @select="onAvatarPicked"
+  />
 </template>
 
 <script setup>
@@ -153,6 +162,7 @@ import { changePassword } from '@/api/auth'
 import { uploadAvatar } from '@/api/file'
 import { useAuthStore } from '@/store/auth'
 import { resolveAssetUrl } from '@/utils/asset'
+import MediaLibraryDialog from '@/components/MediaLibraryDialog.vue'
 
 /**
  * 个人中心。
@@ -170,6 +180,7 @@ const router = useRouter()
 const profileVisible = ref(false)
 const profileSaving = ref(false)
 const avatarUploading = ref(false)
+const avatarPickVisible = ref(false)
 const profileFormRef = ref()
 const profileForm = reactive({ nickname: '', avatar: '', email: '', phone: '' })
 
@@ -191,6 +202,13 @@ async function handleAvatarUpload({ file }) {
 
 function clearAvatar() {
   profileForm.avatar = ''
+}
+
+/** 从素材库选择头像：只写 fileId，与上传头像一致 */
+function onAvatarPicked(file) {
+  if (file && file.fileId) {
+    profileForm.avatar = String(file.fileId)
+  }
 }
 
 const profileRules = {

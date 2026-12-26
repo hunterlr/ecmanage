@@ -1059,7 +1059,7 @@ db/migration/
 PG / DM 放平行目录 `db/migration-<vendor>/<module>/`，版本号与 MySQL 一致。
 
 - 历史迁移用顺序号，保留到 V58（基座到 V56，ecmanage 已用 V57/V58；system、file、job、generator、cms、member、i18n、workflow 共用一条 history，号不能重）。
-- 从 v1.4.0 起，**新迁移一律用 14 位时间戳**：`V202612260930__erp_stock.sql`（年月日时分）。
+- 从 v1.4.0 起，**新迁移一律用 12 位时间戳（yyyyMMddHHmm）**：`V202612260930__erp_stock.sql`（年月日时分）。
   时间戳天然递增，基座和二开项目并行加表也不会撞号，也不依赖谁先谁后领号。
 - 二开模块使用自己的模块目录与表前缀，同样遵守时间戳规则；不要修改基座已有迁移脚本。
 - 校验脚本：`node tools/check-migration-versions.mjs`（本地与 CI 都跑，重号或旧格式直接失败）。

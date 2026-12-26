@@ -25,6 +25,8 @@ public class FileVO {
     private Integer width;
     private Integer height;
     private String bizType;
+    /** 所属目录 ID，0 表示未分类 */
+    private Long folderId;
     private String remark;
     private LocalDateTime createTime;
 }

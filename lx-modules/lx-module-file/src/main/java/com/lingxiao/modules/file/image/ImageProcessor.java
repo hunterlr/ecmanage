@@ -107,6 +107,48 @@ public class ImageProcessor {
     }
 
     /**
+     * 按原图像素坐标裁剪一块区域。
+     *
+     * <p>只负责“切图返回字节”，入库、生成缩略图 / 中图由调用方继续走正常上传流程
+     * （{@link #process(byte[], String)}），所以裁出来的新图同样剥离元数据、带变体。</p>
+     *
+     * @param bytes  原图字节
+     * @param ext    原图扩展名
+     * @param x      左上角 x（像素）
+     * @param y      左上角 y（像素）
+     * @param width  裁剪宽度（像素）
+     * @param height 裁剪高度（像素）
+     * @return 裁剪后的图片字节；格式不支持或解码失败返回 {@code null}
+     * @throws IllegalArgumentException 裁剪区域超出原图范围
+     */
+    public byte[] crop(byte[] bytes, String ext, int x, int y, int width, int height) {
+        String format = normalizeFormat(ext);
+        if (format == null) {
+            return null;
+        }
+        int[] size = readSize(bytes);
+        if (size == null) {
+            return null;
+        }
+        if (width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > size[0] || y + height > size[1]) {
+            throw new IllegalArgumentException("裁剪区域超出图片范围（原图 " + size[0] + "×" + size[1] + "）");
+        }
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(bytes.length / 4, 1024));
+            Thumbnails.of(new ByteArrayInputStream(bytes))
+                    .sourceRegion(x, y, width, height)
+                    .size(width, height)
+                    .outputFormat(format)
+                    .outputQuality(0.92)
+                    .toOutputStream(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            log.warn("裁剪图片失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * 重新编码 JPEG / PNG，剥离 EXIF 与文本元数据，并按 EXIF Orientation 纠正方向。
      *
      * <p>GIF / BMP 不重编码：GIF 会丢动画、BMP 本来就没有 EXIF，保持原样更安全。</p>

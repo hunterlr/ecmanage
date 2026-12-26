@@ -1987,3 +1987,13 @@ README 中英双版重写配置章节，并同步版本与测试数字。
 | 边界 | 图是单列纵向布局；v1 无会签/或签/抄送/并行；外部 BPMN 不反解 |
 
 详见 `docs/08` §19、`docs/21` §95。
+
+### 12.65 文件库：裁剪、类型筛选与目录（2026-12-26）
+
+| 项 | 内容 |
+|---|---|
+| W3 裁剪 | `POST /api/admin/file/{fileId}/crop`（x/y/w/h），生成新文件并继承目录/业务类型，原图不变；ImageProcessor 新增 crop，单测 3 项 |
+| 文件库目录 | `sys_file_folder` + `sys_file.folder_id`；一级目录新建/重命名/删除（非空拒绝）、移动文件；迁移 V202612261200/V202612261201（MySQL/PG/DM 平行目录），`platform:file:folder:add/edit/delete`、`platform:file:move` |
+| 类型筛选 | 列表按 `fileType=image/video/audio/doc/other` 与 `folderId` 筛选；上传白名单默认补 mp4/webm/mov/mp3/wav/m4a |
+| 前端 | FileLibrary：左侧目录 + 类型页签 + 上传到目录 + 移动；新增 MediaLibraryDialog（目录下拉/搜索/上传）；MediaPicker 增裁剪；个人中心头像增「从库选择」 |
+| 验收 | `file-library-check.mjs` 27/27；`file-library-ui-check.cjs` 23/23；`mvn test` 全绿；admin 构建通过 |

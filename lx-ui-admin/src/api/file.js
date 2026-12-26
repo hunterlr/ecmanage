@@ -7,12 +7,15 @@ import http from './request'
  * 拦截器会自动带 Token，也会统一处理业务错误。</p>
  */
 
-export function uploadFile(file, { bizType = 'common', remark = '', onProgress } = {}) {
+export function uploadFile(file, { bizType = 'common', remark = '', folderId, onProgress } = {}) {
   const form = new FormData()
   form.append('file', file)
   form.append('bizType', bizType)
   if (remark) {
     form.append('remark', remark)
+  }
+  if (folderId !== undefined && folderId !== null && folderId !== '') {
+    form.append('folderId', String(folderId))
   }
   return http.post('/admin/file/upload', form, {
     timeout: 60000,
@@ -34,6 +37,12 @@ export function uploadAvatar(file) {
   return http.post('/admin/file/avatar', form, { timeout: 60000 })
 }
 
+/**
+ * 文件库分页。
+ * @param {{ pageNum, pageSize, keyword, bizType, imageOnly, folderId, fileType }} params
+ *   folderId：不传=全部；0=未分类；>0=指定目录
+ *   fileType：image / video / audio / doc / other，不传=全部
+ */
 export function listFiles(params) {
   return http.get('/admin/file/list', { params })
 }
@@ -48,4 +57,35 @@ export function renameFile(fileId, displayName) {
 
 export function listFileNameHistory(fileId) {
   return http.get(`/admin/file/${fileId}/name-history`)
+}
+
+/** 移动文件到目录；folderId 为 0 表示移到未分类。 */
+export function moveFile(fileId, folderId) {
+  return http.put(`/admin/file/${fileId}/move`, { folderId: folderId || 0 })
+}
+
+/**
+ * 裁剪图片：按原图像素坐标裁剪，生成一份新文件并返回 FileVO。
+ * @param {{ x: number, y: number, width: number, height: number }} region
+ */
+export function cropFile(fileId, region) {
+  return http.post(`/admin/file/${fileId}/crop`, region)
+}
+
+/* ==================== 文件目录 ==================== */
+
+export function listFileFolders() {
+  return http.get('/admin/file/folder/list')
+}
+
+export function createFileFolder(name) {
+  return http.post('/admin/file/folder', { name })
+}
+
+export function renameFileFolder(folderId, name) {
+  return http.put(`/admin/file/folder/${folderId}`, { name })
+}
+
+export function deleteFileFolder(folderId) {
+  return http.delete(`/admin/file/folder/${folderId}`)
 }

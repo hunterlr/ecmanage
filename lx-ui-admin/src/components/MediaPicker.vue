@@ -25,121 +25,43 @@
     >
       {{ t('mediaPicker.select') }}
     </el-button>
+    <el-button
+      v-if="canCrop"
+      v-hasPerm="'platform:file:upload'"
+      :icon="Scissor"
+      @click="openCrop"
+    >
+      {{ t('mediaPicker.crop') }}
+    </el-button>
     <el-button v-if="inner" :icon="Delete" @click="clear">
       {{ t('mediaPicker.clear') }}
     </el-button>
   </div>
 
-  <el-dialog
+  <MediaLibraryDialog
     v-model="dialogVisible"
     :title="t('mediaPicker.dialogTitle')"
-    width="880px"
-    append-to-body
-    destroy-on-close
-  >
-    <div class="media-toolbar">
-      <el-input
-        v-model="query.keyword"
-        :placeholder="t('mediaPicker.searchPlaceholder')"
-        clearable
-        style="width: 260px"
-        @keyup.enter="handleSearch"
-        @clear="handleSearch"
-      >
-        <template #prefix>
-          <el-icon><Search /></el-icon>
-        </template>
-      </el-input>
-      <el-button type="primary" :icon="Search" @click="handleSearch">
-        {{ t('common.search') }}
-      </el-button>
-      <el-button :icon="Refresh" @click="handleReset">
-        {{ t('common.reset') }}
-      </el-button>
+    :biz-type="uploadBizType"
+    @select="onSelect"
+  />
 
-      <div class="media-toolbar__right">
-        <el-upload
-          v-hasPerm="'platform:file:upload'"
-          :show-file-list="false"
-          accept="image/*"
-          :before-upload="beforeUpload"
-          :http-request="doUpload"
-          :disabled="uploading"
-        >
-          <el-button type="primary" :icon="UploadFilled" :loading="uploading">
-            {{ t('mediaPicker.upload') }}
-          </el-button>
-        </el-upload>
-        <el-button :icon="Refresh" circle :title="t('common.refresh')" @click="loadList" />
-      </div>
-    </div>
-
-    <div v-loading="loading" class="media-grid-wrapper">
-      <el-empty v-if="!loading && !images.length" :description="t('mediaPicker.empty')" />
-      <div v-else class="media-grid">
-        <div
-          v-for="file in images"
-          :key="file.fileId"
-          class="media-card"
-          role="button"
-          tabindex="0"
-          @click="choose(file)"
-          @keyup.enter="choose(file)"
-        >
-          <div class="media-card__thumb">
-            <el-image
-              :src="file.thumbUrl || file.url"
-              fit="cover"
-              lazy
-              class="media-card__image"
-            >
-              <template #error>
-                <div class="media-card__fallback">{{ (file.ext || 'IMG').toUpperCase() }}</div>
-              </template>
-            </el-image>
-          </div>
-          <div class="media-card__meta">
-            <span class="media-card__name" :title="file.displayName || file.originalName">
-              {{ file.displayName || file.originalName }}
-            </span>
-            <span class="media-card__sub">
-              {{ file.width && file.height ? `${file.width}×${file.height}` : formatFileSize(file.size) }}
-            </span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="pagination-bar">
-      <el-pagination
-        v-model:current-page="query.pageNum"
-        v-model:page-size="query.pageSize"
-        :total="total"
-        :page-sizes="[12, 24, 48]"
-        layout="total, sizes, prev, pager, next"
-        background
-        @size-change="handleSizeChange"
-        @current-change="loadList"
-      />
-    </div>
-
-    <template #footer>
-      <div class="dialog-footer media-dialog-footer">
-        <span class="form-tip">{{ t('mediaPicker.hint') }}</span>
-        <el-button @click="dialogVisible = false">{{ t('common.close') }}</el-button>
-      </div>
-    </template>
-  </el-dialog>
+  <ImageCropDialog
+    v-model="cropVisible"
+    :src="cropSrc"
+    :loading="cropping"
+    @confirm="doCrop"
+  />
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { Delete, Picture, Refresh, Search, UploadFilled } from '@element-plus/icons-vue'
-import { listFiles, uploadFile } from '@/api/file'
-import { formatFileSize } from '@/utils'
+import { Delete, Picture, Scissor } from '@element-plus/icons-vue'
+import { cropFile } from '@/api/file'
 import { resolveAssetUrl } from '@/utils/asset'
+import MediaLibraryDialog from '@/components/MediaLibraryDialog.vue'
+import ImageCropDialog from '@/components/ImageCropDialog.vue'
 
 /**
  * 图片素材选择器。
@@ -148,9 +70,10 @@ import { resolveAssetUrl } from '@/utils/asset'
  * 字段值仍兼容两种存量格式：文件中心 fileId 与 http(s) 外链；通过选择器
  * 选中的一律写 fileId，避免把当前环境域名写进业务数据。</p>
  *
- * <p>浏览素材需要 {@code platform:file:list}，上传需要
- * {@code platform:file:upload}；没有权限时对应按钮不渲染，输入框仍可手工
- * 粘贴外链，保证编辑流程不被文件权限卡死。</p>
+ * <p>能力：从素材库选择（按目录筛选 / 搜索）、直接上传到库、对库内图片裁剪
+ * （后端生成一份新文件，不改原图）。浏览素材需要 {@code platform:file:list}，
+ * 上传与裁剪需要 {@code platform:file:upload}；没有权限时对应按钮不渲染，
+ * 输入框仍可手工粘贴外链，保证编辑流程不被文件权限卡死。</p>
  */
 
 const props = defineProps({
@@ -175,6 +98,8 @@ const inner = computed({
 
 const previewUrl = computed(() => resolveAssetUrl(props.modelValue, { size: 'thumb' }))
 const fallbackChar = computed(() => (props.fallback || '?').slice(0, 1))
+/** 只有库内图片（纯数字 fileId）能裁剪；外链不支持 */
+const canCrop = computed(() => /^\d+$/.test(inner.value.trim()))
 
 function clear() {
   emit('update:modelValue', '')
@@ -191,89 +116,40 @@ function handleBlur() {
   }
 }
 
-/* ==================== 选择弹窗 ==================== */
+/* ==================== 从库中选择 / 上传 ==================== */
 
 const dialogVisible = ref(false)
-const loading = ref(false)
-const uploading = ref(false)
-const files = ref([])
-const total = ref(0)
-const query = reactive({ pageNum: 1, pageSize: 12, keyword: '' })
-
-const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg']
-const images = computed(() =>
-  files.value.filter((file) => {
-    const ext = (file.ext || '').toLowerCase()
-    return imageExts.includes(ext) || (file.mime || '').startsWith('image/')
-  })
-)
 
 function openDialog() {
   dialogVisible.value = true
-  loadList()
 }
 
-async function loadList() {
-  loading.value = true
-  try {
-    const data = await listFiles({
-      pageNum: query.pageNum,
-      pageSize: query.pageSize,
-      keyword: query.keyword || undefined,
-      imageOnly: true
-    })
-    files.value = data.records || []
-    total.value = Number(data.total || 0)
-  } catch (e) {
-    files.value = []
-    total.value = 0
-  } finally {
-    loading.value = false
-  }
-}
-
-function handleSearch() {
-  query.pageNum = 1
-  loadList()
-}
-
-function handleReset() {
-  query.keyword = ''
-  query.pageNum = 1
-  loadList()
-}
-
-function handleSizeChange() {
-  query.pageNum = 1
-  loadList()
-}
-
-function choose(file) {
+function onSelect(file) {
   emit('update:modelValue', String(file.fileId))
-  dialogVisible.value = false
 }
 
-/* ==================== 上传 ==================== */
+/* ==================== 裁剪 ==================== */
 
-function beforeUpload(file) {
-  if (!file.type || !file.type.startsWith('image/')) {
-    ElMessage.warning(t('mediaPicker.imageOnly'))
-    return false
-  }
-  return true
+const cropVisible = ref(false)
+const cropping = ref(false)
+const cropSrc = computed(() => resolveAssetUrl(inner.value))
+
+function openCrop() {
+  if (!canCrop.value) return
+  cropVisible.value = true
 }
 
-async function doUpload(options) {
-  uploading.value = true
+async function doCrop(region) {
+  cropping.value = true
   try {
-    const data = await uploadFile(options.file, { bizType: props.uploadBizType || 'cms' })
-    ElMessage.success(t('mediaPicker.uploadSuccess', { name: data.displayName || data.originalName }))
+    const data = await cropFile(inner.value.trim(), region)
+    ElMessage.success(t('mediaPicker.cropSuccess'))
     emit('update:modelValue', String(data.fileId))
-    dialogVisible.value = false
+    cropVisible.value = false
   } catch (e) {
     // 错误提示由 axios 拦截器统一处理
   } finally {
-    uploading.value = false
+    cropping.value = false
   }
 }
 </script>
@@ -284,6 +160,7 @@ async function doUpload(options) {
   align-items: center;
   gap: 10px;
   width: 100%;
+  flex-wrap: wrap;
 }
 
 .media-picker__preview {
@@ -296,94 +173,6 @@ async function doUpload(options) {
 
 .media-picker__input {
   flex: 1;
-  min-width: 0;
-}
-
-.media-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-
-.media-toolbar__right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.media-grid-wrapper {
-  min-height: 260px;
-}
-
-.media-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
-}
-
-.media-card {
-  border: 1px solid var(--lx-border);
-  border-radius: var(--lx-radius);
-  overflow: hidden;
-  background: var(--lx-card-bg);
-  cursor: pointer;
-  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
-}
-
-.media-card:hover,
-.media-card:focus-visible {
-  border-color: var(--el-color-primary);
-  box-shadow: var(--lx-shadow);
-  transform: translateY(-2px);
-  outline: none;
-}
-
-.media-card__thumb {
-  height: 110px;
-  background: var(--lx-fill-bg);
-  overflow: hidden;
-}
-
-.media-card__image {
-  width: 100%;
-  height: 100%;
-}
-
-.media-card__fallback {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #9aa7bd;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.media-card__meta {
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.media-card__name {
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.media-card__sub {
-  font-size: 12px;
-  color: var(--lx-text-secondary);
-}
-
-.media-dialog-footer {
-  justify-content: space-between;
+  min-width: 160px;
 }
 </style>

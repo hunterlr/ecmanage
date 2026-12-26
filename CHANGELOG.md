@@ -1,12 +1,30 @@
 # 更新日志
 
+## v1.5.0
+
+### 新增
+
+- 文件库：一级目录（`sys_file_folder`）、文件归属目录（`sys_file.folder_id`）、按类型筛选（图片 / 视频 / 音频 / 文档 / 其他）、移动文件；文件中心升级为「左侧目录 + 类型页签 + 卡片」。
+- 素材选择：新增素材库弹窗（按目录筛选 / 搜索 / 上传 / 选中），`MediaPicker` 支持裁剪（生成新文件，不改原图）；个人中心头像支持「从库选择」。
+- 图片裁剪接口 `POST /api/admin/file/{fileId}/crop`；上传白名单默认补充常见视频与音频扩展名。
+- 新迁移：`V202612261200` / `V202612261201`（MySQL / PostgreSQL / 达梦）；新增按钮权限 `platform:file:folder:*`、`platform:file:move`。
+
+### 修复
+
+- `tools/check-migration-versions.mjs` 误把 12 位时间戳版本号当顺序号判超限，已修正。
+
+### 升级说明
+
+- 本次带数据库迁移（V202612261200 / V202612261201），二开项目合并后首次启动自动执行。
+- 二开模块的 `<parent><version>` 跟随改为 `1.5.0`。
+
 ## v1.4.0
 
 ### 新增
 
 - 简易审批流设计器：后台竖向卡片配置「发起 → 审批 → 条件分支 → 结束」，后端把 simpleModel 转 BPMN 并部署（`simple_model` 存 `wf_process_def`，V56）。
 - 前端文案支持按模块合并：`lx-ui-admin/src/i18n/modules/<模块>.zh-CN.js` / `.en-US.js` 自动并入语言包，二开不必改共享语言包。
-- 迁移版本校验脚本：`node tools/check-migration-versions.mjs`；新迁移改用 14 位时间戳版本号（见 docs/05 §7.1）。
+- 迁移版本校验脚本：`node tools/check-migration-versions.mjs`；新迁移改用 12 位时间戳（yyyyMMddHHmm）版本号（见 docs/05 §7.1）。
 - 二开与升级指南：`docs/32-base-derived-upgrade.md`。
 
 ### 修复

@@ -9,11 +9,14 @@ import com.lingxiao.common.core.enums.ErrorCode;
 import com.lingxiao.common.core.exception.ServiceException;
 import com.lingxiao.common.security.util.LoginHelper;
 import com.lingxiao.modules.file.config.FileProperties;
+import com.lingxiao.modules.file.dto.FileFolderVO;
 import com.lingxiao.modules.file.dto.FileVO;
 import com.lingxiao.modules.file.entity.SysFile;
+import com.lingxiao.modules.file.entity.SysFileFolder;
 import com.lingxiao.modules.file.entity.SysFileNameLog;
 import com.lingxiao.modules.file.image.ImageProcessor;
 import com.lingxiao.modules.file.image.ProcessedImage;
+import com.lingxiao.modules.file.mapper.SysFileFolderMapper;
 import com.lingxiao.modules.file.mapper.SysFileMapper;
 import com.lingxiao.modules.file.mapper.SysFileNameLogMapper;
 import com.lingxiao.modules.file.storage.StorageService;
@@ -23,6 +26,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StreamUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -33,6 +37,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -62,6 +67,14 @@ public class FileService {
     private static final List<String> IMAGE_EXTENSIONS = Arrays.asList(
             "jpg", "jpeg", "png", "gif", "bmp", "webp", "svg");
 
+    /** 文件库按类型筛选用的扩展名分组；与上传白名单解耦。 */
+    private static final List<String> VIDEO_EXTENSIONS = Arrays.asList(
+            "mp4", "webm", "mov", "m4v", "avi", "mkv", "flv", "wmv", "mpg", "mpeg", "3gp");
+    private static final List<String> AUDIO_EXTENSIONS = Arrays.asList(
+            "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "amr");
+    private static final List<String> DOCUMENT_EXTENSIONS = Arrays.asList(
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "csv", "rtf");
+
     /** 参数设置里的单文件上限（MB）；与 YAML 的 lx.file.max-size-mb 互为兜底。 */
     private static final String CONFIG_UPLOAD_MAX_MB = "sys.file.uploadMaxMb";
 
@@ -78,6 +91,7 @@ public class FileService {
     private final StorageService storageService;
     private final FileProperties properties;
     private final ImageProcessor imageProcessor;
+    private final SysFileFolderMapper folderMapper;
 
     /**
      * 参数读取器由系统模块提供；系统模块不存在时（裁剪部署）为 null，
@@ -94,6 +108,16 @@ public class FileService {
      */
     @Transactional(rollbackFor = Exception.class)
     public FileVO upload(MultipartFile file, String bizType, String remark) {
+        return upload(file, bizType, remark, null);
+    }
+
+    /**
+     * 上传文件到指定目录。
+     *
+     * @param folderId 目标目录 ID；null 或 0 表示未分类
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public FileVO upload(MultipartFile file, String bizType, String remark, Long folderId) {
         if (file == null || file.isEmpty()) {
             throw new ServiceException(ErrorCode.FILE_UPLOAD_FAILED, "上传文件为空");
         }
@@ -116,7 +140,7 @@ public class FileService {
         } catch (IOException e) {
             throw new ServiceException(ErrorCode.FILE_UPLOAD_FAILED, "读取上传文件失败");
         }
-        return store(bytes, originalName, ext, file.getContentType(), bizType, remark);
+        return store(bytes, originalName, ext, file.getContentType(), bizType, remark, normalizeFolderId(folderId), null);
     }
 
     /**
@@ -133,6 +157,12 @@ public class FileService {
      */
     @Transactional(rollbackFor = Exception.class)
     public FileVO uploadBytes(byte[] bytes, String originalName, String mime, String bizType, String remark) {
+        return uploadBytes(bytes, originalName, mime, bizType, remark, null);
+    }
+
+    /** 以字节数组上传到指定目录；folderId 为空或 0 表示未分类。 */
+    @Transactional(rollbackFor = Exception.class)
+    public FileVO uploadBytes(byte[] bytes, String originalName, String mime, String bizType, String remark, Long folderId) {
         if (bytes == null || bytes.length == 0) {
             throw new ServiceException(ErrorCode.FILE_UPLOAD_FAILED, "上传文件为空");
         }
@@ -147,11 +177,11 @@ public class FileService {
         if (!isAllowed(ext)) {
             throw new ServiceException(ErrorCode.FILE_TYPE_NOT_ALLOWED, "不允许的文件类型: " + ext);
         }
-        return store(bytes, name, ext, mime, bizType, remark);
+        return store(bytes, name, ext, mime, bizType, remark, normalizeFolderId(folderId), null);
     }
 
     private FileVO store(byte[] bytes, String originalName, String ext, String mime,
-                         String bizType, String remark) {
+                         String bizType, String remark, long folderId, Long derivedFrom) {
         String hash = sha256(bytes);
         SysFile existing = findByHash(hash);
         if (existing != null) {
@@ -200,8 +230,10 @@ public class FileService {
         entity.setMediumPath(mediumPath);
         entity.setHash(hash);
         entity.setBizType(safeBizType);
+        entity.setFolderId(folderId);
         entity.setRemark(remark);
         entity.setRefCount(0);
+        entity.setDerivedFrom(derivedFrom);
         entity.setStatus("0");
         entity.setUploaderId(operatorId);
         entity.setCreateBy(operatorId);
@@ -266,16 +298,18 @@ public class FileService {
      * @param imageOnly 为 true 时只返回图片扩展名，供素材选择器使用
      */
     public PageResult<FileVO> list(long pageNum, long pageSize, String keyword, String bizType,
-                                   Boolean imageOnly) {
+                                   Boolean imageOnly, Long folderId, String fileType) {
         Page<SysFile> page = new Page<>(Math.max(pageNum, 1), Math.min(Math.max(pageSize, 1), 100));
         LambdaQueryWrapper<SysFile> wrapper = new LambdaQueryWrapper<SysFile>()
                 .eq(StringUtils.hasText(bizType), SysFile::getBizType, bizType)
+                .eq(folderId != null, SysFile::getFolderId, folderId == null ? 0L : folderId)
                 .in(Boolean.TRUE.equals(imageOnly), SysFile::getExt, IMAGE_EXTENSIONS)
                 .and(StringUtils.hasText(keyword), w -> w
                         .like(SysFile::getDisplayName, keyword)
                         .or().like(SysFile::getOriginalName, keyword)
                         .or().like(SysFile::getRemark, keyword))
                 .orderByDesc(SysFile::getCreateTime);
+        applyFileType(wrapper, fileType);
 
         Page<SysFile> result = fileMapper.selectPage(page, wrapper);
         PageResult<FileVO> pageResult = new PageResult<>();
@@ -427,6 +461,179 @@ public class FileService {
         return "/api/file/" + fileId + "?size=" + size;
     }
 
+    /* ==================== 文件目录（文件库） ==================== */
+
+    /** 目录列表（带文件数），按排序值、创建时间升序。 */
+    public List<FileFolderVO> folders() {
+        List<SysFileFolder> folders = folderMapper.selectList(new LambdaQueryWrapper<SysFileFolder>()
+                .orderByAsc(SysFileFolder::getSort)
+                .orderByAsc(SysFileFolder::getCreateTime));
+        List<FileFolderVO> result = new ArrayList<>(folders.size());
+        for (SysFileFolder folder : folders) {
+            result.add(toFolderVO(folder));
+        }
+        return result;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public FileFolderVO createFolder(String name, Integer sort) {
+        String trimmed = name == null ? "" : name.trim();
+        checkFolderName(trimmed, null);
+        SysFileFolder folder = new SysFileFolder();
+        folder.setParentId(0L);
+        folder.setName(trimmed);
+        folder.setSort(sort == null ? 0 : sort);
+        folderMapper.insert(folder);
+        return toFolderVO(folder);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public FileFolderVO renameFolder(Long folderId, String name, Integer sort) {
+        SysFileFolder folder = getFolder(folderId);
+        String trimmed = name == null ? "" : name.trim();
+        checkFolderName(trimmed, folderId);
+        folder.setName(trimmed);
+        if (sort != null) {
+            folder.setSort(sort);
+        }
+        folderMapper.updateById(folder);
+        return toFolderVO(folder);
+    }
+
+    /**
+     * 删除目录：目录下还有文件时拒绝，避免文件变成“找不到归属”的孤儿。
+     * 需要先移动文件（或删除文件）再删目录。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteFolder(Long folderId) {
+        getFolder(folderId);
+        long count = fileMapper.selectCount(new LambdaQueryWrapper<SysFile>()
+                .eq(SysFile::getFolderId, folderId));
+        if (count > 0) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST,
+                    "目录下还有 " + count + " 个文件，请先移走再删除目录");
+        }
+        folderMapper.deleteById(folderId);
+    }
+
+    /** 把文件移动到指定目录；folderId 为空或 0 表示移到「未分类」。 */
+    @Transactional(rollbackFor = Exception.class)
+    public FileVO move(Long fileId, Long folderId) {
+        SysFile file = getEntity(fileId);
+        file.setFolderId(normalizeFolderId(folderId));
+        fileMapper.updateById(file);
+        return toVO(file);
+    }
+
+    /* ==================== 图片裁剪 ==================== */
+
+    /**
+     * 裁剪图片：生成一份新文件（{@code derived_from} 指向原图），不改原图。
+     * 新图沿用原图的业务类型与目录，同样剥离元数据并生成缩略图 / 中图。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public FileVO crop(Long fileId, int x, int y, int width, int height) {
+        SysFile file = getEntity(fileId);
+        String ext = file.getExt() == null ? "" : file.getExt().toLowerCase(Locale.ROOT);
+        if (!IMAGE_EXTENSIONS.contains(ext)) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "只有图片支持裁剪");
+        }
+        byte[] bytes;
+        try {
+            bytes = StreamUtils.copyToByteArray(loadPath(file.getPath()).getInputStream());
+        } catch (IOException e) {
+            throw new ServiceException(ErrorCode.FILE_NOT_FOUND, "读取原图失败");
+        }
+        byte[] cropped;
+        try {
+            cropped = imageProcessor.crop(bytes, ext, x, y, width, height);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, e.getMessage());
+        }
+        if (cropped == null || cropped.length == 0) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "该图片格式不支持裁剪（仅支持 jpg / png / gif / bmp）");
+        }
+        String display = StringUtils.hasText(file.getDisplayName()) ? file.getDisplayName() : file.getOriginalName();
+        String newName = stripExtension(display) + "-crop." + ext;
+        long folderId = file.getFolderId() == null ? 0L : file.getFolderId();
+        return store(cropped, newName, ext, file.getMime(), file.getBizType(),
+                "裁剪自「" + display + "」", folderId, fileId);
+    }
+
+    private long normalizeFolderId(Long folderId) {
+        if (folderId == null || folderId <= 0) {
+            return 0L;
+        }
+        getFolder(folderId);
+        return folderId;
+    }
+
+    private SysFileFolder getFolder(Long folderId) {
+        SysFileFolder folder = folderId == null ? null : folderMapper.selectById(folderId);
+        if (folder == null) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "目录不存在或已删除");
+        }
+        return folder;
+    }
+
+    private void checkFolderName(String name, Long excludeFolderId) {
+        if (!StringUtils.hasText(name)) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "目录名称不能为空");
+        }
+        long count = folderMapper.selectCount(new LambdaQueryWrapper<SysFileFolder>()
+                .eq(SysFileFolder::getName, name)
+                .ne(excludeFolderId != null, SysFileFolder::getFolderId, excludeFolderId));
+        if (count > 0) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "目录「" + name + "」已存在");
+        }
+    }
+
+    private FileFolderVO toFolderVO(SysFileFolder folder) {
+        FileFolderVO vo = new FileFolderVO();
+        vo.setFolderId(folder.getFolderId());
+        vo.setName(folder.getName());
+        vo.setSort(folder.getSort());
+        vo.setCreateTime(folder.getCreateTime());
+        vo.setFileCount(fileMapper.selectCount(new LambdaQueryWrapper<SysFile>()
+                .eq(SysFile::getFolderId, folder.getFolderId())));
+        return vo;
+    }
+
+    private String stripExtension(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    /** 文件库按类型筛选：image / video / audio / doc / other；未知类型不筛选。 */
+    private void applyFileType(LambdaQueryWrapper<SysFile> wrapper, String fileType) {
+        if (!StringUtils.hasText(fileType)) {
+            return;
+        }
+        String type = fileType.trim().toLowerCase(Locale.ROOT);
+        if ("other".equals(type)) {
+            List<String> known = new ArrayList<>();
+            known.addAll(IMAGE_EXTENSIONS);
+            known.addAll(VIDEO_EXTENSIONS);
+            known.addAll(AUDIO_EXTENSIONS);
+            known.addAll(DOCUMENT_EXTENSIONS);
+            wrapper.and(w -> w.isNull(SysFile::getExt).or().notIn(SysFile::getExt, known));
+            return;
+        }
+        List<String> exts = null;
+        if ("image".equals(type)) {
+            exts = IMAGE_EXTENSIONS;
+        } else if ("video".equals(type)) {
+            exts = VIDEO_EXTENSIONS;
+        } else if ("audio".equals(type)) {
+            exts = AUDIO_EXTENSIONS;
+        } else if ("doc".equals(type)) {
+            exts = DOCUMENT_EXTENSIONS;
+        }
+        if (exts != null) {
+            wrapper.in(SysFile::getExt, exts);
+        }
+    }
+
     private FileVO toVO(SysFile file) {
         FileVO vo = new FileVO();
         vo.setFileId(file.getFileId());
@@ -444,6 +651,7 @@ public class FileService {
         vo.setWidth(file.getWidth());
         vo.setHeight(file.getHeight());
         vo.setBizType(file.getBizType());
+        vo.setFolderId(file.getFolderId() == null ? 0L : file.getFolderId());
         vo.setRemark(file.getRemark());
         vo.setCreateTime(file.getCreateTime());
         return vo;

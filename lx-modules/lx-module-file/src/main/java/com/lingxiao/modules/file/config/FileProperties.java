@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  *     storage: local
  *     local-path: ./data/upload
  *     max-size-mb: 10
- *     allowed-extensions: jpg,jpeg,png,gif,webp,bmp,pdf,doc,docx,xls,xlsx,ppt,pptx,zip,txt
+ *     allowed-extensions: jpg,jpeg,png,gif,webp,bmp,pdf,doc,docx,xls,xlsx,ppt,pptx,zip,txt,mp4,webm,mov,mp3,wav,m4a
  *     thumb-size: 160
  *     medium-size: 800
  *     max-pixels: 20000000
@@ -35,7 +35,7 @@ public class FileProperties {
     private long maxSizeMb = 10;
 
     /** 允许的扩展名，逗号分隔；SVG 默认不放行（XSS 风险） */
-    private String allowedExtensions = "jpg,jpeg,png,gif,webp,bmp,pdf,doc,docx,xls,xlsx,ppt,pptx,zip,txt";
+    private String allowedExtensions = "jpg,jpeg,png,gif,webp,bmp,pdf,doc,docx,xls,xlsx,ppt,pptx,zip,txt,mp4,webm,mov,mp3,wav,m4a";
 
     /** 缩略图最长边（px）：文件网格用，约 160 够清晰又不浪费流量 */
     private int thumbSize = 160;
