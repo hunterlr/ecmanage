@@ -48,7 +48,7 @@ npm run build             # lx-ui-admin
 - 基座发版打 tag：`v1.4.0`、`v1.5.0`……同步更新 `CHANGELOG.md`。
 - 迁移版本号全局唯一（各模块共用一条 Flyway history）：
   - 基座历史顺序号 V1–V56 保留；
-  - **v1.4.0 起新迁移一律用 14 位时间戳** `V202612260930__说明.sql`，基座与下游并行加表不会撞号；
+  - **v1.4.0 起新迁移一律用 12 位时间戳（yyyyMMddHHmm）** `V202612260930__说明.sql`，基座与下游并行加表不会撞号；
   - 本地 / CI 跑 `node tools/check-migration-versions.mjs` 校验。
 - 下游不要修改基座已有迁移脚本；已执行的迁移只前进不回改。
 

@@ -5,7 +5,7 @@
  * <p>规则见 docs/05 §7.1：</p>
  * <ul>
  *   <li>版本号在整个 schema 内全局唯一（各模块目录共用一条 Flyway history）；</li>
- *   <li>历史顺序号 V1–V58 保留（含 ecmanage 已用的 V57/V58）；从 v1.4.0 起新迁移一律用 14 位时间戳
+ *   <li>历史顺序号 V1–V58 保留（含 ecmanage 已用的 V57/V58）；从 v1.4.0 起新迁移一律用 12 位时间戳（yyyyMMddHHmm）
  *       {@code V202612260930__说明.sql}，避免基座与二开项目并行开发时撞号；</li>
  *   <li>只检查 MySQL 主目录 {@code db/migration/<module>/}，PG / DM 平行目录同版本号，不重复校验。</li>
  * </ul>
@@ -47,12 +47,15 @@ for (const moduleDir of fs.readdirSync(MODULES_DIR)) {
     record.push(rel)
     versions.set(version, record)
 
-    if (/^\d+$/.test(version)) {
-      if (Number(version) > LEGACY_MAX) {
-        errors.push(`版本号 V${version} 超出历史顺序号范围，新迁移请改用 14 位时间戳：V202612260930__说明.sql（${rel}）`)
+    // 时间戳格式（20 开头 14 位数字）优先；其余纯数字按历史顺序号处理
+    if (!/^20\d{10}$/.test(version)) {
+      if (/^\d+$/.test(version)) {
+        if (Number(version) > LEGACY_MAX) {
+          errors.push(`版本号 V${version} 超出历史顺序号范围，新迁移请改用 12 位时间戳（yyyyMMddHHmm）：V202612260930__说明.sql（${rel}）`)
+        }
+      } else {
+        errors.push(`版本号 V${version} 格式不对，新迁移请用 12 位时间戳（yyyyMMddHHmm）：V202612260930__说明.sql（${rel}）`)
       }
-    } else if (!/^20\d{12}$/.test(version)) {
-      errors.push(`版本号 V${version} 格式不对，新迁移请用 14 位时间戳：V202612260930__说明.sql（${rel}）`)
     }
   }
 }
