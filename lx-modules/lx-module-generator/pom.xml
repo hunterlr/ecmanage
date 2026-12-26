@@ -27,7 +27,7 @@
     <parent>
         <groupId>com.lingxiao</groupId>
         <artifactId>lx-modules</artifactId>
-        <version>1.4.0</version>
+        <version>1.5.0</version>
     </parent>
 
     <artifactId>lx-module-generator</artifactId>
