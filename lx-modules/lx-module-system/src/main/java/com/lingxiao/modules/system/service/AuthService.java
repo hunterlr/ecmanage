@@ -27,6 +27,7 @@ import com.lingxiao.modules.system.mapper.SysUserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -64,6 +65,14 @@ public class AuthService {
      * 单独启动系统模块（没有 lx-framework）时拿不到实现，此时按“全部启用”处理。
      */
     private final ObjectProvider<ModuleProvider> moduleProvider;
+
+    /** 接口文档开关（lx.api-doc.enabled）。默认开启，与 OpenApiConfig 的默认值一致。 */
+    @Value("${lx.api-doc.enabled:true}")
+    private boolean apiDocEnabled = true;
+
+    /** 系统工具里的「接口文档」菜单和它对应的权限码；文档关闭时两者都不下发。 */
+    private static final String API_DOC_MENU_KEY = "tool:api-doc";
+    private static final String API_DOC_PERM = "platform:tool:apidoc:list";
 
     /** 连续失败几次后锁定；参数缺失或非法时按 5 次 */
     private static final int DEFAULT_MAX_RETRY = 5;
@@ -297,14 +306,17 @@ public class AuthService {
         } else {
             menus = menuMapper.selectMenusByUserId(userId);
         }
-        return pruneEmptyDirectories(buildTree(filterByModule(menus)));
+        return pruneEmptyDirectories(buildTree(filterMenus(menus)));
     }
 
-    /** 关闭的模块不下发菜单；目录（M）即使属于基座，也会在子节点被过滤后清掉。 */
-    private List<SysMenu> filterByModule(List<SysMenu> menus) {
+    /**
+     * 过滤不下发的菜单：关闭的模块不下发菜单；接口文档关闭时，「接口文档」菜单也不下发
+     * （文档关闭后点进去只会看到 404）。目录（M）在子节点被过滤后由 pruneEmptyDirectories 清掉。
+     */
+    List<SysMenu> filterMenus(List<SysMenu> menus) {
         List<SysMenu> visible = new ArrayList<>(menus.size());
         for (SysMenu menu : menus) {
-            if (isModuleEnabled(menu.getModuleCode())) {
+            if (isModuleEnabled(menu.getModuleCode()) && (apiDocEnabled || !API_DOC_MENU_KEY.equals(menu.getMenuKey()))) {
                 visible.add(menu);
             }
         }
@@ -352,7 +364,8 @@ public class AuthService {
         List<MenuPermRow> rows = menuMapper.selectPermsByUserId(userId);
         List<String> perms = new ArrayList<>(rows.size());
         for (MenuPermRow row : rows) {
-            if (row.getPerms() != null && isModuleEnabled(row.getModuleCode())) {
+            if (row.getPerms() != null && isModuleEnabled(row.getModuleCode())
+                    && (apiDocEnabled || !API_DOC_PERM.equals(row.getPerms()))) {
                 perms.add(row.getPerms());
             }
         }
