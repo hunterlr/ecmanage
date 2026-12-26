@@ -116,7 +116,26 @@ jobs:
 | `application.yml` | 下游改过库名、品牌、开关 | 保留下游值，只合入基座新增的配置项 |
 | 基座源码 | 下游直接改过 | 优先提回基座；临时保留则每次升级重新评估 |
 
-## 7. 新项目接入清单
+## 7. 两个实测踩到的坑
+
+1. **下游自建模块的 pom 版本要跟着基座走。**
+   下游 `lx-modules/lx-module-<名>/pom.xml` 里 `<parent><version>` 写的是基座版本号；基座发版把 1.4.0-SNAPSHOT 改成 1.4.0 后，合并完要同步改这一行，否则 Maven 报 parent POM 找不到。可以升级后全局搜一下 `SNAPSHOT`。
+
+2. **下游如果是从基座整包导入（没有共同祖先），第一次合并需要对齐历史。**
+   现象：`git merge v1.4.0` 报 `refusing to merge unrelated histories`。
+   做法（只改父提交、不改文件内容，只做一次）：
+
+   ```powershell
+   # 下游根提交（git rev-list --max-parents=0 HEAD）挂到当初分叉的基座提交上
+   git fetch <基座路径或地址> --tags        # 先把基座历史拉进来
+   git replace --graft <下游根提交> <基座分叉提交>
+   git merge v1.4.0 --no-edit               # 这次按共同祖先做三方合并
+   git replace -d <下游根提交>              # 合并提交生成后即可删掉 replace
+   ```
+
+   合并提交本身已把两边历史连起来，之后（在基座远端也能看到的历史上）直接 `git merge` 新 tag 即可，不再需要 replace。
+
+## 8. 新项目接入清单
 
 - [ ] 从基座 clone 或 fork，保留 `upstream` remote
 - [ ] 关闭不需要的模块只改 `application.yml`，不删 pom 依赖
