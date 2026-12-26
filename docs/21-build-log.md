@@ -417,9 +417,9 @@ SELECT COUNT(*) FROM sys_role_menu; -- 23
 |---|---|---|
 | `findByHash` 用了 `.last("LIMIT 1")` | 这是 MySQL 方言，与“多库兼容”目标冲突 | 去掉，改为查列表取第一条（hash 已有索引） |
 
-### 7.5 尚未做（W3）
+### 7.5 W3 待补（更新）
 
-图片宽高、缩略图生成、EXIF 剥离、裁剪、水印、引用计数回收。表字段（`width/height/thumb_path/derived_from/ref_count`）已预留。
+图片宽高、缩略图 / 中图、EXIF 剥离与方向纠正、**裁剪**已实现（裁剪生成新文件，derived_from 指向原图，不改原图）；水印、引用计数回收仍未做。表字段（width/height/thumb_path/medium_path/derived_from/ref_count）与目录列 folder_id 已具备。
 
 ---
 
@@ -7337,3 +7337,10 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
 
 **限制**：单列纵向 DI，条件分支在专业模式里连线较长；v1 不含会签、或签、抄送、
 并行网关、子流程与 BPMN 反解。
+
+## 96. 文件库升级：裁剪 / 类型筛选 / 目录（2026-12-26）
+
+- **后端**：`SysFileFolder` + `SysFileFolderMapper`、`FileFolderController`（list/create/rename/delete）、`FileController` 增 `/{fileId}/move`、`/{fileId}/crop`、`/upload` 与 `/list` 支持 `folderId`/`fileType`；`FileService` 新增目录与裁剪、类型归类；`ImageProcessor.crop`；`FileProperties` 默认白名单补视频/音频。
+- **迁移**：`V202612261200__file_folder.sql`（sys_file_folder + sys_file.folder_id）、`V202612261201__file_library_perms.sql`（4 个按钮权限 1803-1806 并授超级管理员），PG / DM 平行目录同步。
+- **前端**：`api/file.js` 新增目录/移动/裁剪；新增 `ImageCropDialog.vue`、`MediaLibraryDialog.vue`；重写 `MediaPicker.vue`（库选择 + 裁剪）；`FileLibrary.vue` 加左侧目录、类型页签、上传到目录、移动；个人中心加「从库选择」；i18n 中英同步。
+- **验收**：`node tools/check-migration-versions.mjs` 通过；`mvn test` 通过；`.local/file-library-check.mjs` 27/27（目录 CRUD、上传到目录、按目录/类型筛选、移动、裁剪尺寸/越界/非图片、缩略图访问、非空目录拒删）；`.local/pw/file-library-ui-check.cjs` 23/23（目录面板、类型页签、新建/删除目录、移动计数、素材库选择、裁剪对话框拖选与确认、个人中心从库选择）；admin `vite build` 通过。

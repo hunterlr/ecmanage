@@ -1559,6 +1559,7 @@ export default {
       avatarUpload: '上传头像',
       avatarRemove: '移除',
       avatarTip: '支持 JPG / PNG / GIF / WEBP / BMP，建议 200×200 以上，单个文件不超过系统上限',
+      chooseFromLibrary: '从库选择',
       avatarUploaded: '头像已上传，保存后生效',
       loginAccount: '登录账号',
       nickname: '昵称',
@@ -1893,7 +1894,21 @@ export default {
     upload: '上传图片',
     uploadSuccess: '上传成功：{name}',
     imageOnly: '只支持图片文件',
-    hint: '选中后保存文件 ID；也可直接粘贴 https:// 外链'
+    hint: '选中后保存文件 ID；也可直接粘贴 https:// 外链',
+    crop: '裁剪',
+    cropSuccess: '裁剪完成，已生成新图片',
+    folderAll: '全部目录',
+    folderUncategorized: '未分类'
+  },
+
+  crop: {
+    title: '裁剪图片',
+    free: '自由',
+    reset: '重置',
+    original: '原图 {w} × {h}',
+    selection: '裁剪区域 {w} × {h}',
+    confirm: '裁剪',
+    tip: '在图上拖动重新框选；拖动选框移动；拖右下角手柄调整大小；可选固定比例。裁剪会生成一张新图，不改原图。'
   },
 
   fileLib: {
@@ -1934,7 +1949,32 @@ export default {
     nameRequired: '新名称不能为空',
     renamed: '改名成功',
     linkCopied: '链接已复制',
-    copyFailedManual: '复制失败，请手动复制：{url}'
+    copyFailedManual: '复制失败，请手动复制：{url}',
+    folders: '目录',
+    newFolder: '新建目录',
+    allFiles: '全部文件',
+    uncategorized: '未分类',
+    noFolder: '还没有目录，点右上角新建',
+    renameFolder: '重命名目录',
+    deleteFolder: '删除目录',
+    folderName: '目录名称',
+    folderNamePlaceholder: '如：产品图 / 活动素材',
+    folderNameRequired: '请输入目录名称',
+    folderCreated: '目录已创建',
+    folderRenamed: '目录已重命名',
+    folderDeleted: '目录已删除',
+    deleteFolderConfirm: '确定删除目录「{name}」吗？目录下还有文件时无法删除。',
+    folderLabel: '所属目录',
+    move: '移动',
+    moveTitle: '移动文件到目录',
+    moved: '已移动',
+    uploadFolder: '上传到目录',
+    typeAll: '全部',
+    typeImage: '图片',
+    typeVideo: '视频',
+    typeAudio: '音频',
+    typeDoc: '文档',
+    typeOther: '其他'
   },
 
   dict: {

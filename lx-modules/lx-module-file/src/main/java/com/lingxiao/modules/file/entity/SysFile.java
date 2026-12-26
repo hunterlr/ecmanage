@@ -62,6 +62,9 @@ public class SysFile extends BaseEntity {
     /** 业务场景：notice / avatar / cms_content（后续） */
     private String bizType;
 
+    /** 所属目录 ID，0 表示未分类 */
+    private Long folderId;
+
     /** 人可读描述，解决“文件太多不知道是什么” */
     private String remark;
 

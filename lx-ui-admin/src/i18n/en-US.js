@@ -1557,6 +1557,7 @@ export default {
       avatarUpload: 'Upload avatar',
       avatarRemove: 'Remove',
       avatarTip: 'JPG / PNG / GIF / WEBP / BMP; 200×200 or larger recommended, within the system size limit',
+      chooseFromLibrary: 'From library',
       avatarUploaded: 'Avatar uploaded; save to apply',
       loginAccount: 'Login account',
       nickname: 'Nickname',
@@ -1891,7 +1892,21 @@ export default {
     upload: 'Upload image',
     uploadSuccess: 'Uploaded: {name}',
     imageOnly: 'Only image files are supported',
-    hint: 'Selection stores the file ID; you can also paste an https:// URL'
+    hint: 'Selection stores the file ID; you can also paste an https:// URL',
+    crop: 'Crop',
+    cropSuccess: 'Cropped; a new image has been created',
+    folderAll: 'All folders',
+    folderUncategorized: 'Uncategorized'
+  },
+
+  crop: {
+    title: 'Crop image',
+    free: 'Free',
+    reset: 'Reset',
+    original: 'Original {w} × {h}',
+    selection: 'Selection {w} × {h}',
+    confirm: 'Crop',
+    tip: 'Drag on the image to select a new area; drag the box to move; drag the bottom-right handle to resize; optional fixed ratio. Cropping creates a new file and keeps the original.'
   },
 
   fileLib: {
@@ -1932,7 +1947,32 @@ export default {
     nameRequired: 'The new name cannot be empty',
     renamed: 'Renamed',
     linkCopied: 'Link copied',
-    copyFailedManual: 'Copy failed, please copy manually: {url}'
+    copyFailedManual: 'Copy failed, please copy manually: {url}',
+    folders: 'Folders',
+    newFolder: 'New folder',
+    allFiles: 'All files',
+    uncategorized: 'Uncategorized',
+    noFolder: 'No folders yet. Create one from the top right.',
+    renameFolder: 'Rename folder',
+    deleteFolder: 'Delete folder',
+    folderName: 'Folder name',
+    folderNamePlaceholder: 'e.g. Product images / Campaign assets',
+    folderNameRequired: 'Please enter a folder name',
+    folderCreated: 'Folder created',
+    folderRenamed: 'Folder renamed',
+    folderDeleted: 'Folder deleted',
+    deleteFolderConfirm: 'Delete folder "{name}"? A folder with files cannot be deleted.',
+    folderLabel: 'Folder',
+    move: 'Move',
+    moveTitle: 'Move file to folder',
+    moved: 'Moved',
+    uploadFolder: 'Upload to folder',
+    typeAll: 'All',
+    typeImage: 'Images',
+    typeVideo: 'Videos',
+    typeAudio: 'Audio',
+    typeDoc: 'Documents',
+    typeOther: 'Others'
   },
 
   dict: {

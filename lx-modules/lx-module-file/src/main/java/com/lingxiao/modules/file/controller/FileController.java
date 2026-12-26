@@ -7,7 +7,9 @@ import com.lingxiao.common.core.exception.ServiceException;
 import com.lingxiao.common.log.annotation.Log;
 import com.lingxiao.common.log.enums.BusinessType;
 import com.lingxiao.common.security.annotation.RequiresPermission;
+import com.lingxiao.modules.file.dto.CropRequest;
 import com.lingxiao.modules.file.dto.FileVO;
+import com.lingxiao.modules.file.dto.MoveFileRequest;
 import com.lingxiao.modules.file.dto.RenameRequest;
 import com.lingxiao.modules.file.entity.SysFileNameLog;
 import com.lingxiao.modules.file.service.FileService;
@@ -47,8 +49,9 @@ public class FileController {
     @PostMapping("/upload")
     public R<FileVO> upload(@RequestParam("file") MultipartFile file,
                             @RequestParam(defaultValue = "common") String bizType,
-                            @RequestParam(required = false) String remark) {
-        return R.ok(fileService.upload(file, bizType, remark));
+                            @RequestParam(required = false) String remark,
+                            @RequestParam(required = false) Long folderId) {
+        return R.ok(fileService.upload(file, bizType, remark, folderId));
     }
 
     /**
@@ -79,8 +82,10 @@ public class FileController {
                                       @RequestParam(defaultValue = "20") long pageSize,
                                       @RequestParam(required = false) String keyword,
                                       @RequestParam(required = false) String bizType,
-                                      @RequestParam(required = false) Boolean imageOnly) {
-        return R.ok(fileService.list(pageNum, pageSize, keyword, bizType, imageOnly));
+                                      @RequestParam(required = false) Boolean imageOnly,
+                                      @RequestParam(required = false) Long folderId,
+                                      @RequestParam(required = false) String fileType) {
+        return R.ok(fileService.list(pageNum, pageSize, keyword, bizType, imageOnly, folderId, fileType));
     }
 
     @RequiresPermission("platform:file:list")
@@ -94,6 +99,23 @@ public class FileController {
     @PutMapping("/{fileId}/rename")
     public R<FileVO> rename(@PathVariable Long fileId, @Valid @RequestBody RenameRequest request) {
         return R.ok(fileService.rename(fileId, request.getDisplayName()));
+    }
+
+    /** 移动文件到目录；folderId 为空或 0 表示移到未分类。 */
+    @RequiresPermission("platform:file:move")
+    @Log(title = "移动文件", businessType = BusinessType.UPDATE)
+    @PutMapping("/{fileId}/move")
+    public R<FileVO> move(@PathVariable Long fileId, @Valid @RequestBody MoveFileRequest request) {
+        return R.ok(fileService.move(fileId, request.getFolderId()));
+    }
+
+    /** 裁剪图片：按原图像素坐标裁剪，生成一份新文件并返回。 */
+    @RequiresPermission("platform:file:upload")
+    @Log(title = "图片裁剪", businessType = BusinessType.INSERT)
+    @PostMapping("/{fileId}/crop")
+    public R<FileVO> crop(@PathVariable Long fileId, @Valid @RequestBody CropRequest request) {
+        return R.ok(fileService.crop(fileId, request.getX(), request.getY(),
+                request.getWidth(), request.getHeight()));
     }
 
     @RequiresPermission("platform:file:list")
