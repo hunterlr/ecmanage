@@ -96,7 +96,7 @@ java -jar lx-boot/target/lingxiao.jar --lx.captcha.enabled=false
 **数据库**
 
 - Flyway 脚本放各模块 `src/main/resources/db/migration/<module>/`，**只新增、不改历史脚本**。
-- 版本号全模块共用一个序列，当前最大 **V55**，下一个 **V56**；开工前仍以脚本目录为准。
+- 版本号全模块共用一个序列：历史顺序号保留到 **V58**（含 ecmanage 已用的 V57/V58）；从 v1.4.0 起新迁移一律用 **12 位时间戳**（`V202612261200__说明.sql`，yyyyMMddHHmm），开工前以脚本目录与 docs/05 §7.1 为准，并跑 `node tools/check-migration-versions.mjs` 校验。
 - 多库：MySQL 走 `db/migration/<module>`（历史路径，**永远不放厂商子目录**，否则 MySQL 启动会混扫）；
   PostgreSQL / 达梦走平行目录 `db/migration-postgresql/<module>`、`db/migration-dm/<module>`。
   新增 MySQL 迁移后要跑两个转换器并抽检：`convert-to-postgres.mjs`、`convert-to-dm.mjs`；迁移目录变动后必须 `clean package`。
@@ -111,7 +111,7 @@ java -jar lx-boot/target/lingxiao.jar --lx.captcha.enabled=false
 
 | 对象 | 现状 |
 |---|---|
-| Flyway | V1~V55 |
+| Flyway | 历史顺序号 V1~V58；之后为 12 位时间戳版本（V20261226xxxx） |
 | 菜单 ID | 系统管理 1xxx 起、监控 / 工具 2xxx、CMS 3000~3103、会员 4000~4062、多语言 5000~5032、工作流 6000~6074 |
 | 权限码 | `platform:system|monitor|tool|file|cms|member|i18n|workflow:*`，按钮级 `:add|edit|remove…`；工作流表单是 `platform:workflow:form:list|add|edit|publish|remove` |
 | `sys_config.config_id` | 系统参数 1~10，会员 11~34（`mem.*`），门户多语言 35~38（`portal.i18n.*`）；新增前查迁移脚本 |

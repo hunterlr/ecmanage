@@ -47,7 +47,7 @@ for (const moduleDir of fs.readdirSync(MODULES_DIR)) {
     record.push(rel)
     versions.set(version, record)
 
-    // 时间戳格式（20 开头 14 位数字）优先；其余纯数字按历史顺序号处理
+    // 时间戳格式（20 开头的 12 位数字 yyyyMMddHHmm）优先；其余纯数字按历史顺序号处理
     if (!/^20\d{10}$/.test(version)) {
       if (/^\d+$/.test(version)) {
         if (Number(version) > LEGACY_MAX) {
