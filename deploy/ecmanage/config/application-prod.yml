@@ -1,0 +1,103 @@
+# ecmanage 生产配置。与 jar 同目录的 config/ 会被 Spring Boot 自动加载（需 --spring.profiles.active=prod）。
+#
+# 与基座自带的 deploy/config/application-prod.yml 的区别：
+#   - 数据库名默认 ecmanage；
+#   - 内容管理、会员、工作流保持关闭（本项目不使用，启动工程里也没有引入前两者）；
+#   - 电商模块开启。
+# 密码一律从环境变量读取，不写在本文件里。
+
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: framework
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/plain,text/css,application/javascript
+    min-response-size: 1024
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:ecmanage}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useInformationSchema=true
+    username: ${DB_USER:ecmanage}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      validation-timeout: 5000
+      max-lifetime: 1800000
+  redis:
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    database: ${REDIS_DB:0}
+    timeout: 3000ms
+
+# 生产环境不暴露接口文档
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+knife4j:
+  enable: false
+  production: true
+
+lx:
+  db:
+    vendor: ${DB_VENDOR:}
+  captcha:
+    enabled: true
+  api-doc:
+    enabled: false
+  redis:
+    enabled: ${LX_REDIS_ENABLED:false}
+  module:
+    modules:
+      generator:
+        enabled: false
+      demo:
+        enabled: false
+      cms:
+        enabled: false
+      member:
+        enabled: false
+      workflow:
+        enabled: false
+      ec:
+        enabled: true
+    i18n:
+      enabled: true
+  file:
+    storage: local
+    local-path: ${LX_FILE_PATH:./data/upload}
+    max-size-mb: 10
+    thumb-size: 160
+    medium-size: 800
+    max-pixels: 20000000
+
+logging:
+  file:
+    name: ${LX_LOG_FILE:./logs/lingxiao.log}
+  level:
+    root: info
+    com.lingxiao: info
+    # 不打印 MyBatis 的 SQL 与参数，避免日志膨胀和参数泄露
+    com.lingxiao.modules.system.mapper: info
+    com.lingxiao.modules.file.mapper: info
+    com.lingxiao.modules.job.mapper: info
+    com.lingxiao.modules.ec.mapper: info
+    com.lingxiao.modules.i18n.mapper: info
+  logback:
+    rollingpolicy:
+      max-file-size: 50MB
+      max-history: 30
+      total-size-cap: 2GB
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

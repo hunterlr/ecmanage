@@ -1,0 +1,238 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: lingxiao
+  autoconfigure:
+    # sa-token-redis-jackson 自带 spring.factories，依赖在 classpath 上就会
+    # 无条件注册 SaTokenDaoRedisJackson。这里排除，改由 lx-common-redis 的
+    # SaTokenRedisConfig 按 lx.redis.enabled 显式注册，避免“开关关着还连 Redis”。
+    exclude: cn.dev33.satoken.dao.SaTokenDaoRedisJackson
+  datasource:
+    # useInformationSchema=true：代码生成器用 DatabaseMetaData 读表 / 列注释，
+    # MySQL 驱动默认走 SHOW TABLE STATUS，REMARKS 可能为空；打开后走 information_schema。
+    driver-class-name: ${DB_DRIVER:com.mysql.cj.jdbc.Driver}
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:ecmanage}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useInformationSchema=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}   # 本机开发口令请放在环境变量或本地 profile，不要写默认值
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+  # 工作流模块把 liquibase-core 带进了 classpath（Flowable 自己建表用），
+  # 但本项目的迁移全走 Flyway，必须关掉 Boot 的 Liquibase 自动装配，
+  # 否则它会去找不存在的 db/changelog/db.changelog-master.yaml 直接启动失败。
+  liquibase:
+    enabled: false
+  flyway:
+    enabled: true
+    # 迁移目录由 lx-framework 的 FlywayConfigurationCustomizer 按模块开关拼装：
+    # system / file 永远参与；job / generator / cms 等只有 enabled=true 且目录存在时才扫描。
+    # 所以这里不再写死 locations，避免“模块关了还在建表”。
+    baseline-on-migrate: true
+    clean-disabled: true
+    # 模块关闭后，它已执行过的迁移在本地 classpath 里“消失”，Flyway 校验默认会失败。
+    # ignore-missing-migrations 允许保留历史记录并跳过缺失校验；表结构与数据都不动。
+    # 注意：不能用 ignore-migration-patterns，那是 Flyway Teams 才有的能力。
+    ignore-missing-migrations: true
+    # 模块可能在基座升级后才启用，它的迁移版本号会小于当前已执行的最大版本。
+    # 允许乱序执行，否则新启用模块的 V12 之类会被 Flyway 拒绝。
+    out-of-order: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+
+  # 接口文档：由 Knife4j + SpringDoc 生成，访问 /doc.html
+  # 生产环境不需要对外暴露时：
+  #   springdoc.api-docs.enabled=false
+  #   springdoc.swagger-ui.enabled=false
+  #   knife4j.production=true
+  # 注意：springdoc 是根级配置，不能缩进到 spring: 下面（缩进后整段会被忽略）
+
+  # Redis 连接参数：只在 lx.redis.enabled=true 时真正被使用
+  redis:
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    database: ${REDIS_DB:0}
+    timeout: 3000ms
+
+# SpringDoc 配置必须放在根级（springdoc.*），不要缩进到 spring: 下面
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  default-flat-param-object: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 开发期打印 SQL；生产改成 NoLoggingImpl
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: delFlag
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+sa-token:
+  # 平台域 Token 名；租户 / 会员域将来各用各的名字
+  token-name: lx-platform-token
+  # 12 小时
+  timeout: 43200
+  # 存储层允许并发 Token；是否“新登录踢旧会话”由运行期参数
+  # sys.account.multiDeviceLogin 决定（默认单会话，见 AuthService）
+  is-concurrent: true
+  # 每次登录发新 Token，不共用
+  is-share: false
+  token-style: uuid
+  # 只从请求头读取，减少 CSRF 面
+  is-read-cookie: false
+  is-log: false
+  is-print: false
+
+knife4j:
+  # 开关只控制增强界面；真正生成文档的是上面的 springdoc
+  enable: true
+  # true = 屏蔽 /doc.html（生产可打开），false = 正常访问
+  production: false
+  setting:
+    language: zh_cn
+    swagger-model-name: 数据模型
+    enable-footer: false
+    enable-footer-custom: true
+    footer-custom-content: ${lx.app.name} · 接口文档
+
+lx:
+  # 数据库厂商：留空则按 JDBC 元数据自动识别（mysql / postgresql / dm / kingbase）
+  # 识别不了会直接启动失败，不猜；MySQL 部署不需要配这一项。
+  db:
+    vendor:
+  # 品牌与版本：全站唯一真源。
+  # 前端启动时读取 /api/admin/app/profile（无需登录），改这里即可改
+  # 侧边栏、登录页、浏览器标题；不需要重新构建前端。
+  # 私有化部署可用环境变量覆盖：LX_APP_NAME / LX_APP_NAME_EN / LX_APP_VERSION。
+  app:
+    name: 电商管理系统
+    name-en: E-Commerce Admin
+    # 构建时由 spring-boot-starter-parent 的 @...@ 过滤替换为 pom.xml 的版本；
+    # 发布新版本只改根 pom.xml 的 <version>。
+    version: '@project.version@'
+  # 接口文档元信息：只影响 /v3/api-docs 里展示的标题与说明
+  api-doc:
+    enabled: true
+    title: ${lx.app.name}管理接口
+    description: 平台后台域接口；会员域 /api/app/** 后续单独分组，不混在本分组里。
+    version: ${lx.app.version}
+    group: 后台管理
+  # Redis 开关：基础设施开关，放配置文件而不是参数设置。
+  # false = Sa-Token 内存会话 + Caffeine 验证码（单机默认）
+  # true  = Sa-Token 会话与验证码都落 Redis（多实例部署）
+  # 改这个值必须重启，不能做成热开关：会话存储切一半会让用户莫名 401。
+  redis:
+    enabled: false
+  module:
+    modules:
+      # 定时任务模块：true = Bean 装配；false = 接口 404，菜单落到占位页
+      job:
+        enabled: true
+        name: 定时任务模块
+        description: Spring Task + 数据库锁；关闭后 /api/admin/monitor/job 接口不加载
+      # 演示模块默认关闭：基座必须能在关闭态启动
+      demo:
+        enabled: false
+        name: 演示模块
+        description: 验证可选模块关闭后 Bean 不加载、接口 404
+      # 代码生成器：true = Bean 装配；false = 接口 404，菜单落到占位页
+      # 生产环境建议关闭：生成器会把整张表结构和代码暴露给有权限的人
+      generator:
+        enabled: true
+        name: 代码生成器
+        description: 导入表 / 配置字段 / 预览 / 下载 ZIP；关闭后 /api/admin/tool/gen 接口不加载
+      # 内容管理（v1.1）：true = 装配 CMS Bean 并执行 cms_* 迁移；false = 接口 404、菜单不下发
+      # 生产首次上线若还没准备好内容，可以先保持 false，数据与迁移记录不受影响
+      # 电商管理系统只保留后台：CMS / 工作流 / 会员三个模块关闭
+      cms:
+        enabled: false
+        name: 内容管理
+        description: 站点 / 栏目 / 文章 / 标签 / 门户 API；关闭后 /api/admin/cms 与 /api/portal/cms 不加载
+      # 工作流（v1.5）：true = 装配 Flowable 引擎并执行 wf_* 迁移、自建 ACT_*；false = 接口 404、菜单不下发、ACT_* 不建
+      workflow:
+        enabled: false
+        name: 工作流
+        description: 流程定义 / 发起 / 待办 / 同意驳回 / 撤回；关闭后 /api/admin/workflow 不加载
+      # 前台会员（v1.2）：true = 装配会员 Bean 并执行 mem_* 迁移；false = 接口 404、菜单不下发
+      # 会员域与平台后台物理隔离：独立 Token（lx-member-token）、独立账号表 mem_user
+      member:
+        enabled: false
+        name: 前台会员
+        description: 注册 / 登录 / 个人中心 / 后台会员管理；关闭后 /api/app/** 与 /api/admin/member 不加载
+      # 电商管理：店铺 / 任务类型 / 产品 / 销售信息 / 客户档案 / 产品工单
+      ec:
+        enabled: true
+        name: 电商管理
+        description: 店铺 / 任务类型 / 产品 / 销售信息 / 客户档案 / 产品工单；关闭后 /api/admin/ec 不加载
+    # 多语言（v1.4）：独立开关，不放进 modules Map；关闭时表不迁移、接口 404、菜单不下发
+    i18n:
+      enabled: true
+      name: 多语言
+      description: 数据库语言包 / 翻译工作台 / 发布回滚；关闭后 /api/admin/i18n 与 /api/portal/i18n 不加载
+  # 会员消息通道（短信 / 邮件）配置在后台「会员管理 → 渠道配置」维护：
+  # dev = 验证码只写日志（默认）；prod = 使用部署方提供的 MemberSmsSender /
+  # MemberEmailSender 实现。运行期切换，不需要改 yml 或重启。
+  # 定时任务运行参数（与业务参数分开：这些是基础设施，不放 sys_config）
+  job:
+    # 调度线程池大小：同一时刻最多并行跑几个任务
+    pool-size: 4
+    # 集群锁超时秒数：节点宕机后，其它节点最多等这么久就能接管
+    # 必须大于单个任务的最长执行时间，否则长任务会被误判为“死锁”而重复执行
+    lock-timeout-seconds: 600
+    # 关闭时是否让已经在执行的任务跑完（Spring 关闭阶段等待秒数）
+    shutdown-wait-seconds: 10
+  file:
+    storage: local
+    local-path: ./data/upload
+    max-size-mb: 10
+    # 图片变体最长边（px）：网格用 thumb，详情预览 / 富文本用 medium
+    thumb-size: 160
+    medium-size: 800
+    # 参与处理的最大像素数：超过只入库宽高，不生成变体，防止解压炸弹
+    max-pixels: 20000000
+  # CMS 运行时参数（基础设施，不放 sys_config）
+  cms:
+    # 定时发布扫描间隔（毫秒）：到点文章最多晚这么久对外可见。
+    # 30 秒是“可接受延迟”和“别把数据库刷爆”的折中，可按部署规模调整。
+    schedule-scan-interval-ms: 30000
+    # 启动后延迟多久开始第一轮扫描：避开应用启动时的迁移 / 缓存预热高峰
+    schedule-scan-initial-delay-ms: 15000
+    # 单轮最多发布多少篇：积压时下一轮继续，避免一次大事务拖住数据库
+    schedule-batch-size: 200
+    # 每篇文章保留的历史版本数：超出后删最旧的，避免正文快照无限增长
+    version-keep: 30
+
+logging:
+  level:
+    root: info
+    com.lingxiao: debug
+    com.lingxiao.modules.system.mapper: debug
+    com.lingxiao.modules.file.mapper: debug
+    com.lingxiao.modules.job.mapper: debug
+    com.lingxiao.modules.generator.mapper: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

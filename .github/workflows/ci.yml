@@ -1,0 +1,136 @@
+name: CI
+
+# 凌霄 · 最小持续集成
+# ---------------------------------------------------------------------
+# 目标：不依赖 MySQL / Redis / Nginx，在干净机器上验证“代码能编译、单测能过、
+# 前端能打包”。真正需要数据库的 verify-*.ps1 属于发布前人工回归，不放进 CI。
+#
+# 触发：
+#   - 推送到 main / master
+#   - 任何 Pull Request
+#   - 手动触发（workflow_dispatch）
+#
+# 后端矩阵覆盖 JDK 8 / 11 / 17：与 docs/11-jdk-engineering.md 的兼容承诺一致。
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend / JDK ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['8', '11', '17']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+
+      - name: Unit tests
+        run: mvn -B -ntp test
+
+      # 只在 JDK 8 上打一次包：验证 Boot repackage 与最终 jar 结构，
+      # 其他 JDK 只跑测试，节省流水线时间。
+      - name: Package
+        if: matrix.java == '8'
+        run: mvn -B -ntp -DskipTests package
+
+      - name: Upload surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-jdk${{ matrix.java }}
+          path: '**/target/surefire-reports/**'
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend:
+    name: Frontend / build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lx-ui-admin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: lx-ui-admin/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # zh-CN / en-US 键集合必须一致，源码里 t('xxx') 引用的键必须存在。
+      # 脚本是纯 Node，不依赖浏览器也不依赖后端。
+      - name: Check i18n keys
+        run: node scripts/check-i18n-keys.mjs
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: lx-ui-admin-dist
+          path: lx-ui-admin/dist
+          retention-days: 7
+
+  portal:
+    name: Portal / build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lx-ui-portal
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: lx-ui-portal/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      # 中英键集合一致 + 模板里不许残留硬编码中文
+      - name: Check portal i18n copy
+        run: node scripts/check-portal-i18n.mjs
+
+      - name: Build
+        run: npm run build
+
+      - name: Upload output
+        uses: actions/upload-artifact@v4
+        with:
+          name: lx-ui-portal-output
+          path: lx-ui-portal/.output
+          # upload-artifact v4 默认跳过以 . 开头的文件/目录，.output 会被整体忽略，
+          # 再叠加 if-no-files-found: error 就是“构建成功、上传必红”。Nitro 产物必须显式放开。
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

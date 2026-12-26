@@ -1,0 +1,21 @@
+{
+  "name": "lx-ui-portal",
+  "version": "1.4.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "凌霄 CMS 门户（Nuxt 3，只读消费 /api/portal/cms/**）",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "generate": "nuxt generate",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "nuxt": "3.21.11"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

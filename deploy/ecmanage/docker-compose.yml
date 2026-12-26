@@ -1,0 +1,88 @@
+# =====================================================================
+# ecmanage 电商管理系统 · Docker Compose
+# ---------------------------------------------------------------------
+# 三个服务：
+#   mysql    MySQL 8.0，只在 ecmanage 网络内可访问
+#   backend  Spring Boot（JDK 8），只在 ecmanage 网络内可访问
+#   web      nginx，提供后台静态页面，并把 /api/ 转给 backend；
+#            通过宿主机的 WEB_PORT 端口对外提供访问（在 .env 里设置）
+#
+# 访问地址：http://<服务器IP或域名>:<WEB_PORT>
+# 后端和数据库不对公网开放端口。
+#
+# 使用：
+#   cp .env.example .env && 填好密码
+#   docker compose up -d
+# =====================================================================
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ecmanage-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-ecmanage}
+      MYSQL_USER: ${DB_USER:-ecmanage}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+08:00
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    networks:
+      - ecmanage
+
+  backend:
+    build: ./backend
+    container_name: ecmanage-backend
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "8080"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-ecmanage}
+      DB_USER: ${DB_USER:-ecmanage}
+      DB_PASSWORD: ${DB_PASSWORD}
+      LX_REDIS_ENABLED: "false"
+      LX_FILE_PATH: /app/data/upload
+      LX_LOG_FILE: /app/logs/lingxiao.log
+      TZ: Asia/Shanghai
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/logs:/app/logs
+      # 生产配置：容器内 /app/config/ 会被 Spring Boot 自动加载
+      - ./backend/config:/app/config:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - ecmanage
+
+  web:
+    image: nginx:alpine
+    container_name: ecmanage-web
+    restart: unless-stopped
+    # 直接以「IP 或域名 + 端口」的方式访问，不经过入口 nginx，也不使用 80 / 443。
+    # 对外端口在 .env 的 WEB_PORT 里设置。
+    ports:
+      - "${WEB_PORT:?请在 .env 中设置 WEB_PORT}:80"
+    volumes:
+      - ./web/html:/usr/share/nginx/html:ro
+      - ./web/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+    networks:
+      - ecmanage
+
+networks:
+  ecmanage:
+    name: ecmanage_internal
