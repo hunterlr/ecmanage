@@ -66,8 +66,16 @@
             <groupId>com.lingxiao</groupId>
             <artifactId>lx-module-generator</artifactId>
         </dependency>
-        <!-- 电商管理系统不使用 CMS 与会员模块：除 application.yml 的开关外，
-             这里也不再引入，保证它们的 Bean、接口与迁移都不会进入运行包。 -->
+        <!-- 电商管理系统不使用 CMS 与会员模块：保留基座依赖，只在 application.yml 里用开关关闭
+             （lx.module.modules.cms.enabled / member.enabled = false），升级基座时不冲突 -->
+        <dependency>
+            <groupId>com.lingxiao</groupId>
+            <artifactId>lx-module-cms</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.lingxiao</groupId>
+            <artifactId>lx-module-member</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.lingxiao</groupId>
             <artifactId>lx-module-i18n</artifactId>
