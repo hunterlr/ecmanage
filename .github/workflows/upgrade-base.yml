@@ -77,24 +77,33 @@ jobs:
             exit 1
           fi
 
+          AHEAD=$(git rev-list --count origin/main..HEAD)
+          if [ "$AHEAD" = "0" ]; then
+            echo "changed=0" >> "$GITHUB_OUTPUT"
+            echo "当前 main 已包含基座 $REF，没有新变更，跳过校验与开 PR。"
+          else
+            echo "changed=1" >> "$GITHUB_OUTPUT"
+            echo "新增提交数：$AHEAD"
+          fi
+
       - name: Check migration versions
         id: migrations
-        if: steps.merge.outputs.conflict == '0'
+        if: steps.merge.outputs.conflict == '0' && steps.merge.outputs.changed == '1'
         continue-on-error: true
         run: node tools/check-migration-versions.mjs
 
       - name: Backend tests
         id: tests
-        if: steps.merge.outputs.conflict == '0'
+        if: steps.merge.outputs.conflict == '0' && steps.merge.outputs.changed == '1'
         continue-on-error: true
         run: mvn -B -ntp test
 
       - name: Push upgrade branch
-        if: steps.merge.outputs.conflict == '0'
+        if: steps.merge.outputs.conflict == '0' && steps.merge.outputs.changed == '1'
         run: git push -u origin "HEAD:refs/heads/${{ steps.merge.outputs.branch }}"
 
       - name: Create or update pull request
-        if: steps.merge.outputs.conflict == '0'
+        if: steps.merge.outputs.conflict == '0' && steps.merge.outputs.changed == '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REF: ${{ steps.merge.outputs.ref }}
@@ -119,7 +128,7 @@ jobs:
             --body "$BODY" $DRAFT
 
       - name: Fail when checks failed
-        if: steps.merge.outputs.conflict == '0' && (steps.migrations.outcome != 'success' || steps.tests.outcome != 'success')
+        if: steps.merge.outputs.conflict == '0' && steps.merge.outputs.changed == '1' && (steps.migrations.outcome != 'success' || steps.tests.outcome != 'success')
         run: |
           echo "::error::基座 ${{ steps.merge.outputs.ref }} 已合并并开了 Draft PR，但校验或测试未通过，请查看上方日志。"
           exit 1
