@@ -17,8 +17,13 @@
     <div class="page-card">
       <el-form :inline="true" :model="query" class="search-form" @submit.prevent>
         <el-form-item :label="t('page.ec.common.shop')">
-          <el-select v-model="query.shopId" clearable filterable style="width: 150px" @change="handleSearch">
-            <el-option v-for="shop in shops" :key="shop.shopId" :label="shop.shopName" :value="shop.shopId" />
+          <el-select v-model="query.shopId" clearable filterable style="width: 220px" @change="handleSearch">
+            <el-option
+              v-for="shop in shops"
+              :key="shop.shopId"
+              :label="shopLabel(shop.shopName, shop.platform, platformOptions)"
+              :value="shop.shopId"
+            />
           </el-select>
         </el-form-item>
         <el-form-item :label="t('page.ec.common.product')">
@@ -122,7 +127,9 @@
         @row-click="openDetail"
       >
         <el-table-column type="selection" width="46" />
-        <el-table-column prop="shopName" :label="t('page.ec.common.shop')" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="shopName" :label="t('page.ec.common.shop')" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">{{ shopLabel(row.shopName, row.shopPlatform, platformOptions) }}</template>
+        </el-table-column>
         <el-table-column :label="t('page.ec.common.product')" min-width="160" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="text-mono">{{ row.productCode }}</span>
@@ -212,7 +219,9 @@
     <!-- 详情抽屉 -->
     <el-drawer v-model="detailVisible" :title="t('page.ec.workorder.detailTitle')" size="480px" append-to-body destroy-on-close>
       <el-descriptions v-loading="detailLoading" :column="1" border>
-        <el-descriptions-item :label="t('page.ec.common.shop')">{{ detail.shopName || '-' }}</el-descriptions-item>
+        <el-descriptions-item :label="t('page.ec.common.shop')">
+          {{ shopLabel(detail.shopName, detail.shopPlatform, platformOptions) || '-' }}
+        </el-descriptions-item>
         <el-descriptions-item :label="t('page.ec.common.product')">
           <span class="text-mono">{{ detail.productCode }}</span> {{ detail.productName }}
         </el-descriptions-item>
@@ -267,7 +276,12 @@
           <el-col :span="12">
             <el-form-item :label="t('page.ec.common.shop')" prop="shopId">
               <el-select v-model="form.shopId" filterable style="width: 100%">
-                <el-option v-for="shop in enabledShops" :key="shop.shopId" :label="shop.shopName" :value="shop.shopId" />
+                <el-option
+                  v-for="shop in enabledShops"
+                  :key="shop.shopId"
+                  :label="shopLabel(shop.shopName, shop.platform, platformOptions)"
+                  :value="shop.shopId"
+                />
               </el-select>
             </el-form-item>
           </el-col>
@@ -361,6 +375,7 @@
       import-url="/admin/ec/workorder/import"
       template-url="/admin/ec/workorder/template"
       :template-name="t('page.ec.workorder.title')"
+      :tip="t('page.ec.workorder.importTip')"
       @done="loadAll"
     />
   </div>
@@ -377,7 +392,7 @@ import DictTag from '@/components/DictTag.vue'
 import EcFileList from '@/components/ec/EcFileList.vue'
 import EcImportDialog from '@/components/ec/EcImportDialog.vue'
 import { useQueryState } from '@/composables/useQueryState'
-import { dueInfo } from '@/utils/ec-format'
+import { dueInfo, shopLabel } from '@/utils/ec-format'
 import {
   addWorkOrder,
   batchAssignWorkOrders,
@@ -430,6 +445,7 @@ const taskTypes = ref([])
 const users = ref([])
 const statusOptions = ref([])
 const priorityOptions = ref([])
+const platformOptions = ref([])
 
 const enabledShops = computed(() => shops.value.filter((item) => item.status === '0'))
 const enabledProducts = computed(() => products.value.filter((item) => item.status === '0'))
@@ -788,7 +804,8 @@ onMounted(async () => {
     taskTypeOptions().then((data) => (taskTypes.value = data || [])),
     userOptions().then((data) => (users.value = data || [])),
     listDictDataOptions('ec_order_status').then((data) => (statusOptions.value = data || [])),
-    listDictDataOptions('ec_order_priority').then((data) => (priorityOptions.value = data || []))
+    listDictDataOptions('ec_order_priority').then((data) => (priorityOptions.value = data || [])),
+    listDictDataOptions('ec_platform').then((data) => (platformOptions.value = data || []))
   ])
 })
 </script>

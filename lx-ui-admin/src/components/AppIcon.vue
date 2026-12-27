@@ -59,6 +59,7 @@ const ICON_MAP = {
   // 电商管理
   goods: 'Goods',
   shop: 'Shop',
+  company: 'OfficeBuilding',
   list: 'List',
   sales: 'TrendCharts',
   tickets: 'Tickets'

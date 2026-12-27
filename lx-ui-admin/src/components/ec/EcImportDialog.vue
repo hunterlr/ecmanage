@@ -8,7 +8,7 @@
     :close-on-click-modal="false"
     @closed="handleClosed"
   >
-    <el-alert :title="t('page.ec.common.importTip')" type="info" :closable="false" show-icon class="import-tip" />
+    <el-alert :title="displayTip" type="info" :closable="false" show-icon class="import-tip" />
 
     <el-upload
       v-if="!result"
@@ -76,10 +76,13 @@ const props = defineProps({
   /** 后端模板接口，例如 '/admin/ec/product/template' */
   templateUrl: { type: String, required: true },
   /** 模板文件名，例如 '产品' */
-  templateName: { type: String, default: '' }
+  templateName: { type: String, default: '' },
+  /** 覆盖默认的导入提示文案 */
+  tip: { type: String, default: '' }
 })
 const emit = defineEmits(['update:modelValue', 'done'])
 const { t } = useI18n()
+const displayTip = computed(() => props.tip || t('page.ec.common.importTip'))
 
 const visible = computed({
   get: () => props.modelValue,

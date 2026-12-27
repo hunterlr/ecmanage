@@ -1,10 +1,14 @@
 package com.lingxiao.modules.ec.service;
 
 import com.lingxiao.modules.ec.dto.EcOption;
+import com.lingxiao.modules.ec.entity.EcCompany;
+import com.lingxiao.modules.ec.entity.EcPersonal;
 import com.lingxiao.modules.ec.entity.EcProduct;
 import com.lingxiao.modules.ec.entity.EcShop;
 import com.lingxiao.modules.ec.entity.EcTaskType;
+import com.lingxiao.modules.ec.mapper.EcCompanyMapper;
 import com.lingxiao.modules.ec.mapper.EcLookupMapper;
+import com.lingxiao.modules.ec.mapper.EcPersonalMapper;
 import com.lingxiao.modules.ec.mapper.EcProductMapper;
 import com.lingxiao.modules.ec.mapper.EcShopMapper;
 import com.lingxiao.modules.ec.mapper.EcTaskTypeMapper;
@@ -33,6 +37,8 @@ public class EcLookupService {
     private final EcShopMapper shopMapper;
     private final EcTaskTypeMapper taskTypeMapper;
     private final EcProductMapper productMapper;
+    private final EcCompanyMapper companyMapper;
+    private final EcPersonalMapper personalMapper;
 
     public static final String STATUS_ENABLED = "0";
 
@@ -50,11 +56,49 @@ public class EcLookupService {
     }
 
     public Map<Long, String> shopNames(Iterable<Long> ids) {
-        return toNames(shopMapper.selectBatchIds(distinct(ids)), EcShop::getShopId, EcShop::getShopName);
+        List<Long> idList = distinct(ids);
+        if (idList.isEmpty()) {
+            return new HashMap<>();
+        }
+        return toNames(shopMapper.selectBatchIds(idList), EcShop::getShopId, EcShop::getShopName);
+    }
+
+    public Map<Long, EcShop> shops(Iterable<Long> ids) {
+        List<Long> idList = distinct(ids);
+        if (idList.isEmpty()) {
+            return new HashMap<>();
+        }
+        Map<Long, EcShop> map = new HashMap<>();
+        for (EcShop shop : shopMapper.selectBatchIds(idList)) {
+            map.put(shop.getShopId(), shop);
+        }
+        return map;
+    }
+
+    public Map<Long, String> companyNames(Iterable<Long> ids) {
+        List<Long> idList = distinct(ids);
+        if (idList.isEmpty()) {
+            return new HashMap<>();
+        }
+        return toNames(companyMapper.selectBatchIds(idList), EcCompany::getCompanyId,
+                EcCompany::getCompanyName);
+    }
+
+    public Map<Long, String> personalNames(Iterable<Long> ids) {
+        List<Long> idList = distinct(ids);
+        if (idList.isEmpty()) {
+            return new HashMap<>();
+        }
+        return toNames(personalMapper.selectBatchIds(idList), EcPersonal::getPersonalId,
+                EcPersonal::getName);
     }
 
     public Map<Long, String> typeNames(Iterable<Long> ids) {
-        return toNames(taskTypeMapper.selectBatchIds(distinct(ids)), EcTaskType::getTypeId, EcTaskType::getTypeName);
+        List<Long> idList = distinct(ids);
+        if (idList.isEmpty()) {
+            return new HashMap<>();
+        }
+        return toNames(taskTypeMapper.selectBatchIds(idList), EcTaskType::getTypeId, EcTaskType::getTypeName);
     }
 
     public Map<Long, EcProduct> products(Iterable<Long> ids) {

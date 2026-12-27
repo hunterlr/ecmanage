@@ -9,6 +9,19 @@ export function formatPrice(value) {
   return Number.isNaN(num) ? '-' : num.toFixed(2)
 }
 
+/** 平台字典值转显示文案；字典未加载或没有该项时原样返回。 */
+export function platformLabel(platform, platformOptions) {
+  if (!platform) return ''
+  const hit = (platformOptions || []).find((item) => String(item.dictValue) === String(platform))
+  return hit ? hit.dictLabel : platform
+}
+
+/** 店铺显示：店铺名 · 平台。 */
+export function shopLabel(name, platform, platformOptions) {
+  const label = platformLabel(platform, platformOptions)
+  return label ? `${name || ''} · ${label}` : name || ''
+}
+
 /** 今天（不含时间）。 */
 function today() {
   const d = new Date()

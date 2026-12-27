@@ -7,6 +7,7 @@ import com.lingxiao.common.core.enums.ErrorCode;
 import com.lingxiao.common.core.exception.ServiceException;
 import com.lingxiao.modules.ec.dto.CustomerRequest;
 import com.lingxiao.modules.ec.entity.EcCustomer;
+import com.lingxiao.modules.ec.entity.EcShop;
 import com.lingxiao.modules.ec.mapper.EcCustomerMapper;
 import com.lingxiao.modules.ec.util.EcJson;
 import lombok.RequiredArgsConstructor;
@@ -127,13 +128,15 @@ public class EcCustomerService {
             shopIds.add(row.getShopId());
             productIds.addAll(EcJson.readLongs(row.getProductIds()));
         }
-        Map<Long, String> shopNames = lookupService.shopNames(shopIds);
+        Map<Long, EcShop> shops = lookupService.shops(shopIds);
         Map<Long, String> productNames = lookupService.productNames(productIds);
         for (EcCustomer row : rows) {
             CustomerRequest vo = new CustomerRequest();
             vo.setCustomerId(row.getCustomerId());
             vo.setShopId(row.getShopId());
-            vo.setShopName(shopNames.get(row.getShopId()));
+            EcShop shop = shops.get(row.getShopId());
+            vo.setShopName(shop == null ? null : shop.getShopName());
+            vo.setShopPlatform(shop == null ? null : shop.getPlatform());
             vo.setWangwang(row.getWangwang());
             vo.setContact(row.getContact());
             vo.setRegion(row.getRegion());

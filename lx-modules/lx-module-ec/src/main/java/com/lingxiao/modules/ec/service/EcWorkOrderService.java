@@ -8,6 +8,7 @@ import com.lingxiao.common.core.exception.ServiceException;
 import com.lingxiao.modules.ec.dto.EcOption;
 import com.lingxiao.modules.ec.dto.WorkOrderRequest;
 import com.lingxiao.modules.ec.entity.EcProduct;
+import com.lingxiao.modules.ec.entity.EcShop;
 import com.lingxiao.modules.ec.entity.EcTaskType;
 import com.lingxiao.modules.ec.entity.EcWorkOrder;
 import com.lingxiao.modules.ec.mapper.EcWorkOrderMapper;
@@ -303,7 +304,7 @@ public class EcWorkOrderService {
                 userIds.add(row.getCreateBy());
             }
         }
-        Map<Long, String> shopNames = lookupService.shopNames(shopIds);
+        Map<Long, EcShop> shops = lookupService.shops(shopIds);
         Map<Long, EcProduct> products = lookupService.products(productIds);
         Map<Long, String> typeNames = lookupService.typeNames(typeIds);
         Map<Long, String> userNames = lookupService.userNames();
@@ -311,7 +312,9 @@ public class EcWorkOrderService {
             WorkOrderRequest vo = new WorkOrderRequest();
             vo.setOrderId(row.getOrderId());
             vo.setShopId(row.getShopId());
-            vo.setShopName(shopNames.get(row.getShopId()));
+            EcShop shop = shops.get(row.getShopId());
+            vo.setShopName(shop == null ? null : shop.getShopName());
+            vo.setShopPlatform(shop == null ? null : shop.getPlatform());
             vo.setProductId(row.getProductId());
             EcProduct product = products.get(row.getProductId());
             if (product != null) {

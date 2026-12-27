@@ -23,13 +23,15 @@ An internal e-commerce management system built on the [lingxiao](https://github.
 
 ### What it is
 
-ecmanage is an admin system for a small e-commerce operations team. It keeps track of the shops you run, the products you sell, your customers, and the work orders your team handles for each product.
+ecmanage is an admin system for a small e-commerce operations team. It keeps track of the companies and individual / sole-proprietor subjects behind your shops, the shops you run, the products you sell, your customers, and the work orders your team handles for each product.
 
 It is **built on the lingxiao admin foundation** and reuses everything the foundation provides: login and RBAC down to buttons, the file center, dictionaries, runtime settings, scheduled jobs, the code generator, and Flyway migrations. This repository adds one business module, `lx-module-ec`, on top of it.
 
 | Page | What you manage |
 |---|---|
-| Shops | Shop name, platform, link, owner, enabled flag |
+| Companies | Company name, contact, phone, unified social credit code, enabled flag |
+| Individuals / sole proprietors | Shared page filtered by subject type; name, contact, phone, credit code, enabled flag |
+| Shops | Shop name, subject type and subject, platform, link, owner, enabled flag |
 | Task types | The subject of a work order, with a default due period |
 | Products | Code, name, specification, article number, factory, retail / min / max price |
 | Sales info | Purchase prices per supplier, competitor prices and sales, selling points, material status, images |
@@ -42,7 +44,8 @@ It is **built on the lingxiao admin foundation** and reuses everything the found
 
 - **Work orders** can be changed in place from the list. Overdue and due-today orders are highlighted. A detail drawer shows every field. Select several rows to assign, change status or delete in bulk. The due date is filled in automatically from the task type.
 - **Sales info** allows any number of purchase prices and competitor prices, and multiple images per product.
-- **Excel import and export** for products, customers and work orders. The whole file is validated first. If any row fails, nothing is imported and every error is reported with its row number.
+- **Subjects** manage companies and individuals / sole proprietors; every shop belongs to one subject. Disabling a subject disables its shops, and re-enabling the subject does not restore them automatically. Uniqueness checks on shop, company and personal names are intentionally not enforced yet.
+- **Excel import and export** for products, customers and work orders. The whole file is validated first. If any row fails, nothing is imported and every error is reported with its row number. Customer and work order templates include a Platform column and match shops by name + platform.
 - **Platforms are a dictionary.** Add or remove platforms in the admin UI without changing code.
 - **Chinese and English UI.**
 
@@ -145,7 +148,7 @@ Module switches and database settings need a restart.
 mvn test
 ```
 
-410 tests in 69 classes should pass. 16 of them belong to the e-commerce module and cover work order rules and Excel import validation. The tests do not start Spring and do not need a database.
+448 tests in 75 classes should pass. 44 of them belong to the e-commerce module and cover subjects, shop rules, work order rules and Excel import validation. The tests do not start Spring and do not need a database.
 
 To run only the e-commerce module:
 
@@ -177,7 +180,7 @@ After signing in, the sidebar must not list these modules, and no red error toas
 
 **Check the business flows by hand**
 
-1. Create a shop, a task type with a default due period, and a product.
+1. Create a company or individual subject, then create a shop belonging to it. Create a task type with a default due period, and a product.
 2. Click "Sales info" next to the product. Add two purchase prices and save.
 3. Create a customer linked to the shop and the product.
 4. Create a work order. The due date is filled in from the task type.
@@ -222,7 +225,8 @@ Every page has `list`, `add`, `edit` and `remove` permissions. Products, custome
 
 - Orders, stock, purchasing and accounting are not covered.
 - Images and attachments can be uploaded but cannot yet be picked from the file library.
-- Only MySQL has been verified. The PostgreSQL and Dameng migration scripts for the e-commerce tables have not been generated.
+- Only MySQL has been verified. PostgreSQL and Dameng migration scripts for the e-commerce module (V57, V58 and V202612271200) have been generated, but have not been verified against real PostgreSQL or Dameng databases.
+- Uniqueness checks for shop name + platform, company name and personal name are not implemented yet by product decision.
 
 ### License
 
@@ -234,13 +238,15 @@ Every page has `list`, `add`, `edit` and `remove` permissions. Products, custome
 
 ### 这是什么
 
-ecmanage 是一个给电商运营团队使用的内部管理系统，用来管理店铺、产品、客户，以及团队为每个产品处理的工单。
+ecmanage 是一个给电商运营团队使用的内部管理系统，用来管理店铺所属的公司 / 个人 / 个体户主体、店铺、产品、客户，以及团队为每个产品处理的工单。
 
 它**基于 lingxiao 后台基座搭建**，登录、按钮级权限、文件中心、字典、参数设置、定时任务、代码生成、数据库迁移都直接使用基座提供的能力。本仓库在基座之上只新增了一个业务模块 `lx-module-ec`。
 
 | 页面 | 管理的内容 |
 |---|---|
-| 店铺管理 | 店铺名称、平台、链接、负责人、是否启用 |
+| 公司管理 | 公司名称、联系人、电话、统一社会信用代码、是否启用 |
+| 个人 / 个体户 | 两类主体共用一页按类型筛选；姓名 / 字号名称、联系人、电话、信用代码、是否启用 |
+| 店铺管理 | 店铺名称、主体类型与所属主体、平台、链接、负责人、是否启用 |
 | 任务类型 | 工单的项目内容，以及默认的截止天数 |
 | 产品管理 | 编码、名称、规格、文号、厂家、零售价、最低价、最高价 |
 | 销售信息 | 各供应商的采购价、同行价格和销量、卖点、素材状况、图片 |
@@ -253,7 +259,8 @@ ecmanage 是一个给电商运营团队使用的内部管理系统，用来管�
 
 - **工单**可以在列表里直接改状态。逾期和当天到期的工单会用颜色标出。点击一行可以查看全部字段。勾选多行后可以批量指派、批量改状态、批量删除。新建时按任务类型自动带出截止日期。
 - **销售信息**的采购价和同行价可以加任意多行，每个产品可以上传多张图片。
-- **Excel 导入导出**覆盖产品、客户和工单。导入时先整批校验，只要有一行出错就整批不导入，并逐行列出行号和原因。
+- **主体管理**覆盖公司、个人 / 个体户，每个店铺必须归属一个主体。停用主体会联动停用其下店铺，重新启用不会自动恢复。店铺名、公司名、个人名暂不校验唯一性。
+- **Excel 导入导出**覆盖产品、客户和工单。导入时先整批校验，只要有一行出错就整批不导入，并逐行列出行号和原因。客户和工单模板增加「平台」列，按店铺名 + 平台匹配。
 - **平台用字典维护**，在后台就能增删平台，不用改代码。
 - **界面支持中英文**。
 
@@ -356,7 +363,7 @@ npm run dev
 mvn test
 ```
 
-应该通过 69 个测试类、410 个测试。其中电商模块有 16 个，覆盖工单规则和 Excel 导入校验。测试不启动 Spring，也不需要数据库。
+应该通过 75 个测试类、448 个测试。其中电商模块有 44 个，覆盖主体、店铺规则、工单规则和 Excel 导入校验。测试不启动 Spring，也不需要数据库。
 
 只跑电商模块：
 
@@ -388,7 +395,7 @@ node scripts/check-i18n-keys.mjs
 
 **手工检查业务流程**
 
-1. 新建一个店铺、一个带默认截止天数的任务类型、一个产品。
+1. 新建一个公司或个人 / 个体户主体，再新建一个归属该主体的店铺；新建一个带默认截止天数的任务类型和一个产品。
 2. 点产品行上的「销售信息」，加两行采购价后保存。
 3. 新建一个客户，关联这个店铺和产品。
 4. 新建一张工单，截止日期会按任务类型自动带出。
@@ -433,7 +440,8 @@ lx-modules/lx-module-ec/src/main/java/com/lingxiao/modules/ec
 
 - 不包含订单、库存、采购和财务。
 - 图片和附件目前只能上传，还不能从文件库里选择。
-- 只验证了 MySQL，电商模块在 PostgreSQL 和达梦下的建表脚本还没有生成。
+- 只验证了 MySQL。电商模块在 PostgreSQL 和达梦下的建表脚本（V57、V58、V202612271200）已生成，但未在真实 PostgreSQL / 达梦库验证。
+- 店铺名 + 平台、公司名、个人名的唯一性校验按确认暂未实现。
 
 ### 许可证
 

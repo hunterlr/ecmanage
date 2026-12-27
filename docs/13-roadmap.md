@@ -1997,3 +1997,18 @@ README 中英双版重写配置章节，并同步版本与测试数字。
 | 类型筛选 | 列表按 `fileType=image/video/audio/doc/other` 与 `folderId` 筛选；上传白名单默认补 mp4/webm/mov/mp3/wav/m4a |
 | 前端 | FileLibrary：左侧目录 + 类型页签 + 上传到目录 + 移动；新增 MediaLibraryDialog（目录下拉/搜索/上传）；MediaPicker 增裁剪；个人中心头像增「从库选择」 |
 | 验收 | `file-library-check.mjs` 27/27；`file-library-ui-check.cjs` 23/23；`mvn test` 全绿；admin 构建通过 |
+
+### 12.66 电商主体：公司 / 个人 / 个体户（2026-12-27）
+
+| 项 | 内容 |
+|---|---|
+| 主体模型 | 新增 `ec_company`（公司）与 `ec_personal`（个人 / 个体户，共用一页按 `subject_type` 区分）；`ec_shop` 增 `subject_type` + `subject_id` |
+| 规则 | 新建店铺主体必选且启用；编辑可保留原停用主体，切换目标必须启用；停用主体联动停用店铺、重开不自动恢复；主体下有店铺不可删；暂不做任何唯一性校验 |
+| 迁移 | `V202612271200__ec_subject.sql`（MySQL / PG / DM）；字典 `ec_subject_type`（104 / 151~153）；菜单 7070~7073、7080~7083，原菜单排序 +2；补齐 ec V57/V58 平行脚本并重生成达梦初始化 SQL |
+| 前端 | 新增公司管理、个人/个体户页面；店铺页加主体类型/所属主体筛选、列与表单；客户/工单店铺下拉为带搜索的「店铺名 · 平台」；导入提示支持自定义 |
+| Excel | 客户 / 工单模板与导出增加「平台」列，按店铺名 + 平台匹配；同名多平台必须填平台 |
+| 验证 | `mvn test` 75 类 448 项全绿（ec 44 项）；i18n 2012 条 `missing=none`；`vite build` 通过；迁移版本校验通过；真实 MySQL 8.0.12 启动成功应用 `V202612271200`（schema 到 `v202612271200`，菜单/字典/表字段核对正常）；`.local/ec-subject-check.mjs` 42/42 |
+| 未做 | 浏览器页面逐项实测、Excel 含平台列实际导入未做；唯一性校验按确认暂缓 |
+| 基座同步 | `AppIcon.vue` 的 `company: OfficeBuilding` 与基座 DM 快照重新生成已同步到 lingxiao（快照补 V56、file V202612261200/V202612261201，并同步 file / workflow 达梦平行脚本）；其余均在 ec 下游模块/页面 |
+
+**下一步**：浏览器走查公司 / 个人 / 店铺 / 客户 / 工单页面及 Excel 平台列导入；需要时再追加唯一性校验。

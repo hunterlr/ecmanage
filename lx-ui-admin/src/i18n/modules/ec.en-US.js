@@ -17,12 +17,21 @@ export default {
   },
   "menu": {
     "ec": "E-commerce",
+    "ec:company": "Companies",
+    "ec:personal": "Individuals / Sole proprietors",
     "ec:shop": "Shops",
     "ec:tasktype": "Task types",
     "ec:product": "Products",
     "ec:sales": "Sales info",
     "ec:customer": "Customers",
     "ec:workorder": "Work orders"
+  },
+  "dict": {
+    "ec_subject_type": {
+      "1": "Individual",
+      "2": "Sole proprietor",
+      "3": "Company"
+    }
   },
   "page": {
     "ec": {
@@ -32,6 +41,12 @@ export default {
         "platform": "Platform",
         "platformPlaceholder": "All platforms",
         "platformRequired": "Please select a platform",
+        "subjectType": "Subject type",
+        "subjectTypePlaceholder": "All subject types",
+        "subjectTypeRequired": "Please select a subject type",
+        "subject": "Subject",
+        "subjectPlaceholder": "Please select a subject",
+        "subjectRequired": "Please select a subject",
         "url": "Shop link",
         "open": "Open",
         "owner": "Owner",
@@ -67,11 +82,35 @@ export default {
         "importAgain": "Import another file",
         "importResult": "{total} rows in total, {success} imported"
       },
+      "company": {
+        "title": "company",
+        "hint": "Disabling a company also disables its shops. Re-enabling does not restore shops automatically. A company with shops cannot be deleted.",
+        "name": "Company name",
+        "namePlaceholder": "Enter the company name",
+        "nameRequired": "Please enter the company name",
+        "contact": "Contact",
+        "phone": "Phone",
+        "creditCode": "Unified social credit code",
+        "disableConfirm": "Disabling the company also disables all of its shops, and re-enabling the company will not restore them automatically. Disable now?"
+      },
+      "personal": {
+        "title": "individual / sole proprietor",
+        "hint": "Individuals and sole proprietors are managed on one page. Disabling also disables their shops; re-enabling does not restore shops automatically. A subject with shops cannot be deleted.",
+        "name": "Name / Trade name",
+        "namePlaceholder": "Name for an individual, trade name for a sole proprietor",
+        "nameRequired": "Please enter the name or trade name",
+        "contact": "Contact / Operator",
+        "phone": "Phone",
+        "creditCode": "Unified social credit code",
+        "disableConfirm": "Disabling this subject also disables all of its shops, and re-enabling will not restore them automatically. Disable now?"
+      },
       "shop": {
         "title": "shop",
-        "hint": "Disabled shops cannot be used for new work orders or customers. Shops with customers or work orders cannot be deleted.",
+        "hint": "New shops must select an enabled subject. Disabled shops cannot be used for new work orders or customers. Shops with customers or work orders cannot be deleted.",
         "namePlaceholder": "Enter the shop name",
         "nameRequired": "Please enter the shop name",
+        "subjectTypePlaceholder": "Select a subject type first",
+        "subjectLoading": "Loading subjects…",
         "urlPlaceholder": "https://…, starting with http or https",
         "urlInvalid": "The link must start with http:// or https://",
         "ownerPlaceholder": "Name of the operator or owner"
@@ -133,6 +172,7 @@ export default {
         "payDate": "Payment date",
         "realContact": "Real contact",
         "shopRequired": "Please select a shop",
+        "importTip": "The template matches a shop by the Shop and Platform columns. For shops with the same name on different platforms, fill in the Platform column. Rows are validated as a batch; any error rejects the whole import and the yellow example row is skipped.",
         "moreProducts": "and {n} more"
       },
       "workorder": {
@@ -165,6 +205,7 @@ export default {
         "unassigned": "No assignee",
         "dueHint": "If left empty, the due date is calculated from the default due days of the task type.",
         "detailTitle": "Work order detail",
+        "importTip": "The template matches a shop by the Shop and Platform columns. For shops with the same name on different platforms, fill in the Platform column. Rows are validated as a batch; any error rejects the whole import and the yellow example row is skipped.",
         "shopRequired": "Please select a shop",
         "productRequired": "Please select a product",
         "typeRequired": "Please select a subject",

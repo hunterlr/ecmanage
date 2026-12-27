@@ -4327,3 +4327,442 @@ INSERT INTO sys_role_menu (role_id, menu_id) SELECT 1, m.menu_id FROM sys_menu m
 
 CREATE INDEX idx_wf_delegate_agent ON wf_delegate (delegate_user_id, status, start_time);
 CREATE INDEX idx_wf_delegate_owner ON wf_delegate (delegator_id, status);
+
+-- ===== V56 workflow / V56__workflow_simple_model.sql =====
+-- 简易设计器：保存 simpleModel JSON，便于回显与再次编辑
+ALTER TABLE wf_process_def ADD (simple_model CLOB NULL);
+COMMENT ON COLUMN wf_process_def.simple_model IS '简易设计器模型 JSON；为空表示专业模式创建';
+
+-- ===== V57 ec / V57__ec_schema.sql =====
+-- ============================================================================
+-- V57：电商管理模块表结构与字典
+-- ============================================================================
+-- 范围
+--   ec_shop            店铺
+--   ec_task_type       任务类型
+--   ec_product         产品（基础信息）
+--   ec_product_sales   产品销售信息（一个产品最多一条）
+--   ec_customer        客户档案
+--   ec_work_order      产品工单
+--   字典：ec_platform / ec_order_status / ec_order_priority
+--
+-- 约定
+--   - 主键雪花 ID，不建数据库外键，关联关系在服务端校验；
+--   - 多值字段（采购价、同行价、关联产品、图片、附件）存 JSON 文本，不用 JSON 类型；
+--   - 删除为逻辑删除（del_flag），名称唯一性在服务端按未删除记录校验；
+--   - 幂等：字典用 INSERT … SELECT … WHERE NOT EXISTS。
+-- ============================================================================
+
+CREATE TABLE ec_shop (
+  shop_id bigint NOT NULL,
+  shop_name varchar(100) NOT NULL,
+  platform varchar(50) NOT NULL,
+  url varchar(255) DEFAULT NULL,
+  owner varchar(64) DEFAULT NULL,
+  status char(1) NOT NULL DEFAULT '0',
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (shop_id)
+);
+COMMENT ON TABLE ec_shop IS '电商-店铺';
+COMMENT ON COLUMN ec_shop.shop_id IS '店铺ID';
+COMMENT ON COLUMN ec_shop.shop_name IS '店铺名称';
+COMMENT ON COLUMN ec_shop.platform IS '平台，字典 ec_platform';
+COMMENT ON COLUMN ec_shop.url IS '店铺链接';
+COMMENT ON COLUMN ec_shop.owner IS '负责人';
+COMMENT ON COLUMN ec_shop.status IS '0启用 1停用';
+
+CREATE TABLE ec_task_type (
+  type_id bigint NOT NULL,
+  type_name varchar(64) NOT NULL,
+  sort_order int NOT NULL DEFAULT 0,
+  default_due_days int DEFAULT NULL,
+  status char(1) NOT NULL DEFAULT '0',
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (type_id)
+);
+COMMENT ON TABLE ec_task_type IS '电商-任务类型';
+COMMENT ON COLUMN ec_task_type.type_id IS '类型ID';
+COMMENT ON COLUMN ec_task_type.type_name IS '类型名称';
+COMMENT ON COLUMN ec_task_type.sort_order IS '排序，小的在前';
+COMMENT ON COLUMN ec_task_type.default_due_days IS '默认截止天数，空则不自动填';
+COMMENT ON COLUMN ec_task_type.status IS '0启用 1停用';
+
+CREATE TABLE ec_product (
+  product_id bigint NOT NULL,
+  product_code varchar(64) NOT NULL,
+  product_name varchar(128) NOT NULL,
+  spec varchar(128) DEFAULT NULL,
+  article_no varchar(64) DEFAULT NULL,
+  factory varchar(128) DEFAULT NULL,
+  retail_price decimal(12,2) DEFAULT NULL,
+  min_price decimal(12,2) DEFAULT NULL,
+  max_price decimal(12,2) DEFAULT NULL,
+  status char(1) NOT NULL DEFAULT '0',
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (product_id)
+);
+COMMENT ON TABLE ec_product IS '电商-产品';
+COMMENT ON COLUMN ec_product.product_id IS '产品ID';
+COMMENT ON COLUMN ec_product.product_code IS '产品编码';
+COMMENT ON COLUMN ec_product.product_name IS '产品名称';
+COMMENT ON COLUMN ec_product.spec IS '规格';
+COMMENT ON COLUMN ec_product.article_no IS '文号';
+COMMENT ON COLUMN ec_product.factory IS '厂家';
+COMMENT ON COLUMN ec_product.retail_price IS '零售价';
+COMMENT ON COLUMN ec_product.min_price IS '销售最低价';
+COMMENT ON COLUMN ec_product.max_price IS '销售最高价';
+COMMENT ON COLUMN ec_product.status IS '0启用 1停用';
+
+CREATE TABLE ec_product_sales (
+  sales_id bigint NOT NULL,
+  product_id bigint NOT NULL,
+  purchase_prices CLOB,
+  sale_price decimal(12,2) DEFAULT NULL,
+  competitor_prices CLOB,
+  selling_points CLOB,
+  material_status varchar(1000) DEFAULT NULL,
+  images CLOB,
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (sales_id)
+);
+COMMENT ON TABLE ec_product_sales IS '电商-产品销售信息';
+COMMENT ON COLUMN ec_product_sales.sales_id IS '主键';
+COMMENT ON COLUMN ec_product_sales.product_id IS '产品ID，未删除记录内唯一';
+COMMENT ON COLUMN ec_product_sales.purchase_prices IS '采购价格 JSON 数组：[{supplier,price,remark}]';
+COMMENT ON COLUMN ec_product_sales.sale_price IS '销售价格';
+COMMENT ON COLUMN ec_product_sales.competitor_prices IS '同行价格销量 JSON 数组：[{price,sales,recordDate,remark}]';
+COMMENT ON COLUMN ec_product_sales.selling_points IS '产品卖点';
+COMMENT ON COLUMN ec_product_sales.material_status IS '基础素材状况';
+COMMENT ON COLUMN ec_product_sales.images IS '图片素材库 JSON 数组，存文件ID';
+
+CREATE TABLE ec_customer (
+  customer_id bigint NOT NULL,
+  shop_id bigint NOT NULL,
+  wangwang varchar(64) DEFAULT NULL,
+  contact varchar(128) DEFAULT NULL,
+  region varchar(64) DEFAULT NULL,
+  product_ids CLOB,
+  repurchase_count int DEFAULT 0,
+  pay_date date DEFAULT NULL,
+  real_contact varchar(128) DEFAULT NULL,
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (customer_id)
+);
+COMMENT ON TABLE ec_customer IS '电商-客户档案';
+COMMENT ON COLUMN ec_customer.customer_id IS '客户ID';
+COMMENT ON COLUMN ec_customer.shop_id IS '我方店铺ID';
+COMMENT ON COLUMN ec_customer.wangwang IS '旺旺号';
+COMMENT ON COLUMN ec_customer.contact IS '联系方式';
+COMMENT ON COLUMN ec_customer.region IS '区域';
+COMMENT ON COLUMN ec_customer.product_ids IS '关联产品 JSON 数组，存产品ID';
+COMMENT ON COLUMN ec_customer.repurchase_count IS '复购次数，手工填写';
+COMMENT ON COLUMN ec_customer.pay_date IS '付款日期';
+COMMENT ON COLUMN ec_customer.real_contact IS '真实联系方式';
+
+CREATE TABLE ec_work_order (
+  order_id bigint NOT NULL,
+  shop_id bigint NOT NULL,
+  product_id bigint NOT NULL,
+  link varchar(500) DEFAULT NULL,
+  type_id bigint NOT NULL,
+  content CLOB,
+  status char(1) NOT NULL DEFAULT '0',
+  priority char(1) NOT NULL DEFAULT '2',
+  due_date date DEFAULT NULL,
+  assignee_id bigint DEFAULT NULL,
+  finish_time TIMESTAMP(3) DEFAULT NULL,
+  attachments CLOB,
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (order_id)
+);
+COMMENT ON TABLE ec_work_order IS '电商-产品工单';
+COMMENT ON COLUMN ec_work_order.order_id IS '工单ID';
+COMMENT ON COLUMN ec_work_order.shop_id IS '店铺ID';
+COMMENT ON COLUMN ec_work_order.product_id IS '产品ID';
+COMMENT ON COLUMN ec_work_order.link IS '链接';
+COMMENT ON COLUMN ec_work_order.type_id IS '任务类型ID';
+COMMENT ON COLUMN ec_work_order.content IS '执行内容';
+COMMENT ON COLUMN ec_work_order.status IS '0待处理 1正在处理 2处理完成';
+COMMENT ON COLUMN ec_work_order.priority IS '1低 2中 3高 4紧急';
+COMMENT ON COLUMN ec_work_order.due_date IS '截止日期';
+COMMENT ON COLUMN ec_work_order.assignee_id IS '责任人，系统用户ID';
+COMMENT ON COLUMN ec_work_order.finish_time IS '完成时间';
+COMMENT ON COLUMN ec_work_order.attachments IS '附件 JSON 数组，存文件ID';
+
+-- ---------------------------------------------------------------------------
+-- 字典
+-- ---------------------------------------------------------------------------
+INSERT INTO sys_dict_type (dict_id, dict_name, dict_type, status, create_time, del_flag, version, remark) SELECT 101, '店铺平台', 'ec_platform', '0', CURRENT_TIMESTAMP, '0', 0, '电商管理：店铺所属平台，可自行增删' WHERE NOT EXISTS (SELECT 1 FROM sys_dict_type WHERE dict_id = 101);
+
+INSERT INTO sys_dict_type (dict_id, dict_name, dict_type, status, create_time, del_flag, version, remark) SELECT 102, '工单状态', 'ec_order_status', '0', CURRENT_TIMESTAMP, '0', 0, '电商管理：产品工单执行状态' WHERE NOT EXISTS (SELECT 1 FROM sys_dict_type WHERE dict_id = 102);
+
+INSERT INTO sys_dict_type (dict_id, dict_name, dict_type, status, create_time, del_flag, version, remark) SELECT 103, '工单优先级', 'ec_order_priority', '0', CURRENT_TIMESTAMP, '0', 0, '电商管理：产品工单优先级' WHERE NOT EXISTS (SELECT 1 FROM sys_dict_type WHERE dict_id = 103);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 101, 1, '淘宝', 'taobao', 'ec_platform', NULL, NULL, 'Y', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 101);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 102, 2, '天猫', 'tmall', 'ec_platform', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 102);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 103, 3, '京东', 'jd', 'ec_platform', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 103);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 104, 4, '拼多多', 'pinduoduo', 'ec_platform', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 104);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 105, 5, '抖音', 'douyin', 'ec_platform', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 105);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 106, 6, '快手', 'kuaishou', 'ec_platform', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 106);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 107, 7, '其他', 'other', 'ec_platform', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 107);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 121, 1, '待处理', '0', 'ec_order_status', NULL, 'info', 'Y', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 121);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 122, 2, '正在处理', '1', 'ec_order_status', NULL, 'primary', 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 122);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 123, 3, '处理完成', '2', 'ec_order_status', NULL, 'success', 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 123);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 141, 1, '低', '1', 'ec_order_priority', NULL, 'info', 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 141);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 142, 2, '中', '2', 'ec_order_priority', NULL, 'primary', 'Y', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 142);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 143, 3, '高', '3', 'ec_order_priority', NULL, 'warning', 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 143);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 144, 4, '紧急', '4', 'ec_order_priority', NULL, 'danger', 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 144);
+
+-- ---------------------------------------------------------------------------
+-- 预置任务类型
+-- ---------------------------------------------------------------------------
+INSERT INTO ec_task_type (type_id, type_name, sort_order, default_due_days, status, create_time, del_flag, version, remark) SELECT 7001, '新品上新', 1, NULL, '0', CURRENT_TIMESTAMP, '0', 0, '预置' WHERE NOT EXISTS (SELECT 1 FROM ec_task_type WHERE type_id = 7001);
+
+INSERT INTO ec_task_type (type_id, type_name, sort_order, default_due_days, status, create_time, del_flag, version, remark) SELECT 7002, '图片优化', 2, NULL, '0', CURRENT_TIMESTAMP, '0', 0, '预置' WHERE NOT EXISTS (SELECT 1 FROM ec_task_type WHERE type_id = 7002);
+
+INSERT INTO ec_task_type (type_id, type_name, sort_order, default_due_days, status, create_time, del_flag, version, remark) SELECT 7003, '视频优化', 3, NULL, '0', CURRENT_TIMESTAMP, '0', 0, '预置' WHERE NOT EXISTS (SELECT 1 FROM ec_task_type WHERE type_id = 7003);
+
+INSERT INTO ec_task_type (type_id, type_name, sort_order, default_due_days, status, create_time, del_flag, version, remark) SELECT 7004, '种草', 4, NULL, '0', CURRENT_TIMESTAMP, '0', 0, '预置' WHERE NOT EXISTS (SELECT 1 FROM ec_task_type WHERE type_id = 7004);
+
+INSERT INTO ec_task_type (type_id, type_name, sort_order, default_due_days, status, create_time, del_flag, version, remark) SELECT 7005, '评价', 5, NULL, '0', CURRENT_TIMESTAMP, '0', 0, '预置' WHERE NOT EXISTS (SELECT 1 FROM ec_task_type WHERE type_id = 7005);
+
+INSERT INTO ec_task_type (type_id, type_name, sort_order, default_due_days, status, create_time, del_flag, version, remark) SELECT 7006, '问大家', 6, NULL, '0', CURRENT_TIMESTAMP, '0', 0, '预置' WHERE NOT EXISTS (SELECT 1 FROM ec_task_type WHERE type_id = 7006);
+
+INSERT INTO ec_task_type (type_id, type_name, sort_order, default_due_days, status, create_time, del_flag, version, remark) SELECT 7007, '补单', 7, NULL, '0', CURRENT_TIMESTAMP, '0', 0, '预置' WHERE NOT EXISTS (SELECT 1 FROM ec_task_type WHERE type_id = 7007);
+
+CREATE INDEX idx_ec_shop_name ON ec_shop (shop_name);
+CREATE INDEX idx_ec_shop_platform ON ec_shop (platform);
+CREATE INDEX idx_ec_task_type_name ON ec_task_type (type_name);
+CREATE INDEX idx_ec_product_code ON ec_product (product_code);
+CREATE INDEX idx_ec_product_name ON ec_product (product_name);
+CREATE INDEX idx_ec_sales_product ON ec_product_sales (product_id);
+CREATE INDEX idx_ec_customer_shop ON ec_customer (shop_id);
+CREATE INDEX idx_ec_customer_wangwang ON ec_customer (wangwang);
+CREATE INDEX idx_ec_order_shop ON ec_work_order (shop_id);
+CREATE INDEX idx_ec_order_product ON ec_work_order (product_id);
+CREATE INDEX idx_ec_order_type ON ec_work_order (type_id);
+CREATE INDEX idx_ec_order_status ON ec_work_order (status);
+CREATE INDEX idx_ec_order_assignee ON ec_work_order (assignee_id);
+CREATE INDEX idx_ec_order_due ON ec_work_order (due_date);
+
+-- ===== V58 ec / V58__ec_menu.sql =====
+-- =====================================================================
+-- 迁移 — 电商管理菜单与权限（V58）
+-- =====================================================================
+-- 约定
+--   - 使用空闲的 7000 段，避开 system(1xxx) / monitor·tool(2xxx) / cms(3xxx) /
+--     member(4xxx) / i18n(5xxx) / workflow(6xxx)。
+--   - module_code='ec'，模块关闭时 AuthService 按模块过滤，菜单不下发。
+--   - 幂等插入用 INSERT ... SELECT ... WHERE NOT EXISTS（多库兼容约定，不用 INSERT IGNORE）。
+--   - 只给超级管理员（role_id=1）授权；普通角色由管理员在角色页勾选。
+--
+-- 菜单 ID
+--   7000 电商管理（目录）
+--   7010 店铺管理        7011 新增  7012 修改  7013 删除
+--   7020 任务类型        7021 新增  7022 修改  7023 删除
+--   7030 产品管理        7031 新增  7032 修改  7033 删除  7034 导入  7035 导出
+--   7040 销售信息        7041 新增  7042 修改  7043 删除
+--   7050 客户档案        7051 新增  7052 修改  7053 删除  7054 导入  7055 导出
+--   7060 产品工单        7061 新增  7062 修改  7063 删除  7064 指派与改状态  7065 导入  7066 导出
+--
+-- 权限码
+--   platform:ec:<对象>:list|add|edit|remove|import|export|assign
+--   对象：shop / tasktype / product / sales / customer / workorder
+-- =====================================================================
+
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time) SELECT t.menu_id, t.menu_key, t.parent_id, t.menu_name, t.menu_type, t.path, t.component, t.perms, t.icon, t.order_num, '0', '0', 'ec', CURRENT_TIMESTAMP FROM ( SELECT 7010 AS menu_id, 'ec:shop' AS menu_key, 7000 AS parent_id, '店铺管理' AS menu_name, 'C' AS menu_type, '/ec/shop' AS path, 'ec/shop/index' AS component, 'platform:ec:shop:list' AS perms, 'shop' AS icon, 1 AS order_num UNION ALL SELECT 7020, 'ec:tasktype', 7000, '任务类型', 'C', '/ec/tasktype', 'ec/tasktype/index', 'platform:ec:tasktype:list', 'list', 2 UNION ALL SELECT 7030, 'ec:product', 7000, '产品管理', 'C', '/ec/product', 'ec/product/index', 'platform:ec:product:list', 'goods', 3 UNION ALL SELECT 7040, 'ec:sales', 7000, '销售信息', 'C', '/ec/sales', 'ec/sales/index', 'platform:ec:sales:list', 'sales', 4 UNION ALL SELECT 7050, 'ec:customer', 7000, '客户档案', 'C', '/ec/customer', 'ec/customer/index', 'platform:ec:customer:list', 'peoples', 5 UNION ALL SELECT 7060, 'ec:workorder', 7000, '产品工单', 'C', '/ec/workorder', 'ec/workorder/index', 'platform:ec:workorder:list', 'tickets', 6 UNION ALL SELECT 7000, 'ec', 0, '电商管理', 'M', '/ec', NULL, NULL, 'goods', 4 UNION ALL SELECT 7011, 'ec:shop:add', 7010, '店铺新增', 'F', NULL, NULL, 'platform:ec:shop:add', NULL, 1 UNION ALL SELECT 7012, 'ec:shop:edit', 7010, '店铺修改', 'F', NULL, NULL, 'platform:ec:shop:edit', NULL, 2 UNION ALL SELECT 7013, 'ec:shop:remove', 7010, '店铺删除', 'F', NULL, NULL, 'platform:ec:shop:remove', NULL, 3 UNION ALL SELECT 7021, 'ec:tasktype:add', 7020, '任务类型新增', 'F', NULL, NULL, 'platform:ec:tasktype:add', NULL, 1 UNION ALL SELECT 7022, 'ec:tasktype:edit', 7020, '任务类型修改', 'F', NULL, NULL, 'platform:ec:tasktype:edit', NULL, 2 UNION ALL SELECT 7023, 'ec:tasktype:remove', 7020, '任务类型删除', 'F', NULL, NULL, 'platform:ec:tasktype:remove', NULL, 3 UNION ALL SELECT 7031, 'ec:product:add', 7030, '产品新增', 'F', NULL, NULL, 'platform:ec:product:add', NULL, 1 UNION ALL SELECT 7032, 'ec:product:edit', 7030, '产品修改', 'F', NULL, NULL, 'platform:ec:product:edit', NULL, 2 UNION ALL SELECT 7033, 'ec:product:remove', 7030, '产品删除', 'F', NULL, NULL, 'platform:ec:product:remove', NULL, 3 UNION ALL SELECT 7034, 'ec:product:import', 7030, '产品导入', 'F', NULL, NULL, 'platform:ec:product:import', NULL, 4 UNION ALL SELECT 7035, 'ec:product:export', 7030, '产品导出', 'F', NULL, NULL, 'platform:ec:product:export', NULL, 5 UNION ALL SELECT 7041, 'ec:sales:add', 7040, '销售信息新增', 'F', NULL, NULL, 'platform:ec:sales:add', NULL, 1 UNION ALL SELECT 7042, 'ec:sales:edit', 7040, '销售信息修改', 'F', NULL, NULL, 'platform:ec:sales:edit', NULL, 2 UNION ALL SELECT 7043, 'ec:sales:remove', 7040, '销售信息删除', 'F', NULL, NULL, 'platform:ec:sales:remove', NULL, 3 UNION ALL SELECT 7051, 'ec:customer:add', 7050, '客户新增', 'F', NULL, NULL, 'platform:ec:customer:add', NULL, 1 UNION ALL SELECT 7052, 'ec:customer:edit', 7050, '客户修改', 'F', NULL, NULL, 'platform:ec:customer:edit', NULL, 2 UNION ALL SELECT 7053, 'ec:customer:remove', 7050, '客户删除', 'F', NULL, NULL, 'platform:ec:customer:remove', NULL, 3 UNION ALL SELECT 7054, 'ec:customer:import', 7050, '客户导入', 'F', NULL, NULL, 'platform:ec:customer:import', NULL, 4 UNION ALL SELECT 7055, 'ec:customer:export', 7050, '客户导出', 'F', NULL, NULL, 'platform:ec:customer:export', NULL, 5 UNION ALL SELECT 7061, 'ec:workorder:add', 7060, '工单新增', 'F', NULL, NULL, 'platform:ec:workorder:add', NULL, 1 UNION ALL SELECT 7062, 'ec:workorder:edit', 7060, '工单修改', 'F', NULL, NULL, 'platform:ec:workorder:edit', NULL, 2 UNION ALL SELECT 7063, 'ec:workorder:remove', 7060, '工单删除', 'F', NULL, NULL, 'platform:ec:workorder:remove', NULL, 3 UNION ALL SELECT 7064, 'ec:workorder:assign', 7060, '工单指派与改状态', 'F', NULL, NULL, 'platform:ec:workorder:assign', NULL, 4 UNION ALL SELECT 7065, 'ec:workorder:import', 7060, '工单导入', 'F', NULL, NULL, 'platform:ec:workorder:import', NULL, 5 UNION ALL SELECT 7066, 'ec:workorder:export', 7060, '工单导出', 'F', NULL, NULL, 'platform:ec:workorder:export', NULL, 6 ) t WHERE NOT EXISTS (SELECT 1 FROM sys_menu m WHERE m.menu_id = t.menu_id);
+
+-- 超级管理员授权
+INSERT INTO sys_role_menu (role_id, menu_id) SELECT 1, m.menu_id FROM sys_menu m WHERE m.module_code = 'ec' AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = 1 AND rm.menu_id = m.menu_id);
+
+-- ===== V202612261200 file / V202612261200__file_folder.sql =====
+-- =====================================================================
+-- 凌霄 · 文件库：目录与文件归属目录
+-- =====================================================================
+-- 文件库用一级目录归类；sys_file.folder_id 记录文件归属，0 表示未分类。
+-- 文件类型（图片 / 视频 / 音频 / 文档 / 其他）按 ext 归类，不加列。
+-- =====================================================================
+
+CREATE TABLE sys_file_folder (
+  folder_id bigint NOT NULL,
+  parent_id bigint NOT NULL DEFAULT 0,
+  name varchar(100) NOT NULL,
+  sort int NOT NULL DEFAULT 0,
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  PRIMARY KEY (folder_id)
+);
+COMMENT ON TABLE sys_file_folder IS '文件目录';
+COMMENT ON COLUMN sys_file_folder.parent_id IS '父目录ID，0 表示一级目录';
+COMMENT ON COLUMN sys_file_folder.name IS '目录名称';
+COMMENT ON COLUMN sys_file_folder.sort IS '排序值，越小越靠前';
+
+ALTER TABLE sys_file ADD (folder_id bigint NOT NULL DEFAULT 0);
+COMMENT ON COLUMN sys_file.folder_id IS '所属目录ID，0 表示未分类';
+
+CREATE INDEX idx_file_folder ON sys_file (folder_id);
+
+CREATE INDEX idx_file_folder_parent ON sys_file_folder (parent_id);
+
+-- ===== V202612261201 file / V202612261201__file_library_perms.sql =====
+-- =====================================================================
+-- 凌霄 · 文件库按钮权限（目录管理 + 移动文件）
+-- =====================================================================
+-- 挂在「文件中心」（menu_id=18）下，不进侧边栏：
+--   platform:file:folder:add     新建目录
+--   platform:file:folder:edit    重命名目录
+--   platform:file:folder:delete  删除目录
+--   platform:file:move           移动文件到目录
+-- 裁剪沿用 platform:file:upload（会生成一份新文件）。
+-- =====================================================================
+
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1803, 'file:folder:add', 18, '新建目录', 'F', NULL, NULL, 'platform:file:folder:add', NULL, 3, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1804, 'file:folder:edit', 18, '重命名目录', 'F', NULL, NULL, 'platform:file:folder:edit', NULL, 4, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1805, 'file:folder:delete', 18, '删除目录', 'F', NULL, NULL, 'platform:file:folder:delete', NULL, 5, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1806, 'file:move', 18, '移动文件', 'F', NULL, NULL, 'platform:file:move', NULL, 6, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+
+INSERT INTO sys_role_menu (role_id, menu_id) SELECT 1, m.menu_id FROM sys_menu m WHERE m.menu_id IN (1803, 1804, 1805, 1806) AND NOT EXISTS ( SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = 1 AND rm.menu_id = m.menu_id );
+
+-- ===== V202612271200 ec / V202612271200__ec_subject.sql =====
+-- ============================================================================
+-- V202612271200：电商主体（公司 / 个人 / 个体户）
+-- ============================================================================
+-- 1. 新增 ec_company（公司）、ec_personal（个人 / 个体户）
+-- 2. ec_shop 增加 subject_type / subject_id；历史店铺默认 subject_type='1'（个人），subject_id 为空
+-- 3. 字典 ec_subject_type（104 / 151~153）
+-- 4. 菜单 7070~7073 公司管理、7080~7083 个人/个体户；原 7010~7060 排序后移 2 位
+-- ============================================================================
+
+CREATE TABLE ec_company (
+  company_id bigint NOT NULL,
+  company_name varchar(100) NOT NULL,
+  contact varchar(64) DEFAULT NULL,
+  phone varchar(32) DEFAULT NULL,
+  credit_code varchar(32) DEFAULT NULL,
+  status char(1) NOT NULL DEFAULT '0',
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (company_id)
+);
+COMMENT ON TABLE ec_company IS '电商-公司';
+COMMENT ON COLUMN ec_company.company_id IS '公司ID';
+COMMENT ON COLUMN ec_company.company_name IS '公司名称';
+COMMENT ON COLUMN ec_company.contact IS '联系人';
+COMMENT ON COLUMN ec_company.phone IS '电话';
+COMMENT ON COLUMN ec_company.credit_code IS '统一社会信用代码';
+COMMENT ON COLUMN ec_company.status IS '0启用 1停用';
+
+CREATE TABLE ec_personal (
+  personal_id bigint NOT NULL,
+  subject_type char(1) NOT NULL DEFAULT '1',
+  name varchar(100) NOT NULL,
+  contact varchar(64) DEFAULT NULL,
+  phone varchar(32) DEFAULT NULL,
+  credit_code varchar(32) DEFAULT NULL,
+  status char(1) NOT NULL DEFAULT '0',
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  remark varchar(500) DEFAULT NULL,
+  PRIMARY KEY (personal_id)
+);
+COMMENT ON TABLE ec_personal IS '电商-个人/个体户主体';
+COMMENT ON COLUMN ec_personal.personal_id IS '主体ID';
+COMMENT ON COLUMN ec_personal.subject_type IS '1个人 2个体户';
+COMMENT ON COLUMN ec_personal.name IS '姓名或字号名称';
+COMMENT ON COLUMN ec_personal.contact IS '联系人/经营者';
+COMMENT ON COLUMN ec_personal.phone IS '电话';
+COMMENT ON COLUMN ec_personal.credit_code IS '统一社会信用代码';
+COMMENT ON COLUMN ec_personal.status IS '0启用 1停用';
+
+ALTER TABLE ec_shop ADD (subject_type char(1) NOT NULL DEFAULT '1');
+COMMENT ON COLUMN ec_shop.subject_type IS '主体类型 1个人 2个体户 3公司';
+ALTER TABLE ec_shop ADD (subject_id bigint DEFAULT NULL);
+COMMENT ON COLUMN ec_shop.subject_id IS '主体ID：个人/个体户指向ec_personal，公司指向ec_company';
+CREATE INDEX idx_ec_shop_subject ON ec_shop (subject_type, subject_id);
+
+-- ---------------------------------------------------------------------------
+-- 字典：主体类型
+-- ---------------------------------------------------------------------------
+INSERT INTO sys_dict_type (dict_id, dict_name, dict_type, status, create_time, del_flag, version, remark) SELECT 104, '主体类型', 'ec_subject_type', '0', CURRENT_TIMESTAMP, '0', 0, '电商管理：店铺所属主体类型' WHERE NOT EXISTS (SELECT 1 FROM sys_dict_type WHERE dict_id = 104);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 151, 1, '个人', '1', 'ec_subject_type', NULL, NULL, 'Y', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 151);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 152, 2, '个体户', '2', 'ec_subject_type', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 152);
+
+INSERT INTO sys_dict_data (dict_code, dict_sort, dict_label, dict_value, dict_type, css_class, list_class, is_default, status, create_time, del_flag, version) SELECT 153, 3, '公司', '3', 'ec_subject_type', NULL, NULL, 'N', '0', CURRENT_TIMESTAMP, '0', 0 WHERE NOT EXISTS (SELECT 1 FROM sys_dict_data WHERE dict_code = 153);
+
+-- ---------------------------------------------------------------------------
+-- 菜单：7070 公司管理、7080 个人/个体户（原 7010~7060 排序后移 2 位）
+-- ---------------------------------------------------------------------------
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time) SELECT t.menu_id, t.menu_key, t.parent_id, t.menu_name, t.menu_type, t.path, t.component, t.perms, t.icon, t.order_num, '0', '0', 'ec', CURRENT_TIMESTAMP FROM ( SELECT 7070 AS menu_id, 'ec:company' AS menu_key, 7000 AS parent_id, '公司管理' AS menu_name, 'C' AS menu_type, '/ec/company' AS path, 'ec/company/index' AS component, 'platform:ec:company:list' AS perms, 'company' AS icon, 1 AS order_num UNION ALL SELECT 7080, 'ec:personal', 7000, '个人/个体户', 'C', '/ec/personal', 'ec/personal/index', 'platform:ec:personal:list', 'peoples', 2 UNION ALL SELECT 7071, 'ec:company:add', 7070, '公司新增', 'F', NULL, NULL, 'platform:ec:company:add', NULL, 1 UNION ALL SELECT 7072, 'ec:company:edit', 7070, '公司修改', 'F', NULL, NULL, 'platform:ec:company:edit', NULL, 2 UNION ALL SELECT 7073, 'ec:company:remove', 7070, '公司删除', 'F', NULL, NULL, 'platform:ec:company:remove', NULL, 3 UNION ALL SELECT 7081, 'ec:personal:add', 7080, '个人/个体户新增', 'F', NULL, NULL, 'platform:ec:personal:add', NULL, 1 UNION ALL SELECT 7082, 'ec:personal:edit', 7080, '个人/个体户修改', 'F', NULL, NULL, 'platform:ec:personal:edit', NULL, 2 UNION ALL SELECT 7083, 'ec:personal:remove', 7080, '个人/个体户删除', 'F', NULL, NULL, 'platform:ec:personal:remove', NULL, 3 ) t WHERE NOT EXISTS (SELECT 1 FROM sys_menu m WHERE m.menu_id = t.menu_id);
+
+UPDATE sys_menu SET order_num = order_num + 2 WHERE menu_id IN (7010, 7020, 7030, 7040, 7050, 7060);
+
+-- 超级管理员授权
+INSERT INTO sys_role_menu (role_id, menu_id) SELECT 1, m.menu_id FROM sys_menu m WHERE m.module_code = 'ec' AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = 1 AND rm.menu_id = m.menu_id);
+
+CREATE INDEX idx_ec_company_name ON ec_company (company_name);
+CREATE INDEX idx_ec_personal_name ON ec_personal (name);
+CREATE INDEX idx_ec_personal_type ON ec_personal (subject_type);

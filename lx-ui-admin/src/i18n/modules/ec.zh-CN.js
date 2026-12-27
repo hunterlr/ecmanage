@@ -17,12 +17,21 @@ export default {
   },
   "menu": {
     "ec": "电商管理",
+    "ec:company": "公司管理",
+    "ec:personal": "个人/个体户",
     "ec:shop": "店铺管理",
     "ec:tasktype": "任务类型",
     "ec:product": "产品管理",
     "ec:sales": "销售信息",
     "ec:customer": "客户档案",
     "ec:workorder": "产品工单"
+  },
+  "dict": {
+    "ec_subject_type": {
+      "1": "个人",
+      "2": "个体户",
+      "3": "公司"
+    }
   },
   "page": {
     "ec": {
@@ -32,6 +41,12 @@ export default {
         "platform": "平台",
         "platformPlaceholder": "全部平台",
         "platformRequired": "请选择平台",
+        "subjectType": "主体类型",
+        "subjectTypePlaceholder": "全部主体类型",
+        "subjectTypeRequired": "请选择主体类型",
+        "subject": "所属主体",
+        "subjectPlaceholder": "请选择所属主体",
+        "subjectRequired": "请选择所属主体",
         "url": "店铺链接",
         "open": "打开",
         "owner": "负责人",
@@ -67,11 +82,35 @@ export default {
         "importAgain": "换文件重新导入",
         "importResult": "共 {total} 条，成功导入 {success} 条"
       },
+      "company": {
+        "title": "公司",
+        "hint": "停用公司会联动停用其下店铺；重新启用公司不自动恢复店铺；公司下还有店铺时不能删除。",
+        "name": "公司名称",
+        "namePlaceholder": "请输入公司名称",
+        "nameRequired": "请输入公司名称",
+        "contact": "联系人",
+        "phone": "电话",
+        "creditCode": "统一社会信用代码",
+        "disableConfirm": "停用公司会同时停用其下所有店铺，且重新启用公司不会自动恢复店铺。确定停用？"
+      },
+      "personal": {
+        "title": "个人/个体户",
+        "hint": "个人与个体户在同一页维护；停用会联动停用其下店铺，重新启用不自动恢复店铺；主体下还有店铺时不能删除。",
+        "name": "姓名 / 字号",
+        "namePlaceholder": "个人填姓名，个体户填字号名称",
+        "nameRequired": "请输入姓名或字号名称",
+        "contact": "联系人 / 经营者",
+        "phone": "电话",
+        "creditCode": "统一社会信用代码",
+        "disableConfirm": "停用后会自动停用其下所有店铺，且重新启用不会自动恢复店铺。确定停用？"
+      },
       "shop": {
         "title": "店铺",
-        "hint": "停用的店铺不能用于新建工单和客户；有客户或工单的店铺不能删除。",
+        "hint": "新建店铺必须选择启用中的主体；停用的店铺不能用于新建工单和客户；有客户或工单的店铺不能删除。",
         "namePlaceholder": "请输入店铺名称",
         "nameRequired": "请输入店铺名称",
+        "subjectTypePlaceholder": "请先选择主体类型",
+        "subjectLoading": "加载主体中…",
         "urlPlaceholder": "https://…，以 http 或 https 开头",
         "urlInvalid": "链接必须以 http:// 或 https:// 开头",
         "ownerPlaceholder": "可填写运营或负责人的姓名"
@@ -133,6 +172,7 @@ export default {
         "payDate": "付款日期",
         "realContact": "真实联系方式",
         "shopRequired": "请选择店铺",
+        "importTip": "模板按「店铺」和「平台」两列匹配店铺；同名不同平台的店铺请填写平台列。先整批校验，有任何一行出错就整批不导入，黄色示例行不会被导入。",
         "moreProducts": "等 {n} 个"
       },
       "workorder": {
@@ -165,6 +205,7 @@ export default {
         "unassigned": "不指定责任人",
         "dueHint": "截止日期留空时，按任务类型的默认截止天数自动计算。",
         "detailTitle": "工单详情",
+        "importTip": "模板按「店铺」和「平台」两列匹配店铺；同名不同平台的店铺请填写平台列。先整批校验，有任何一行出错就整批不导入，黄色示例行不会被导入。",
         "shopRequired": "请选择店铺",
         "productRequired": "请选择产品",
         "typeRequired": "请选择项目内容",

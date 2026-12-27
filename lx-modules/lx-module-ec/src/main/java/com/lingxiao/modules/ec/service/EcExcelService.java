@@ -168,14 +168,15 @@ public class EcExcelService {
     // =====================================================================
 
     private static final String[] CUSTOMER_HEADERS = {
-            "店铺", "旺旺号", "联系方式", "区域", "关联产品", "复购次数", "付款日期", "备注", "真实联系方式"};
+            "店铺", "平台", "旺旺号", "联系方式", "区域", "关联产品", "复购次数", "付款日期", "备注", "真实联系方式"};
     private static final String[] CUSTOMER_EXAMPLE = {
-            EXAMPLE_MARK, "示例旺旺", "13800000000", "华东", "示例-001,示例-002", "3", "2026-01-15",
+            EXAMPLE_MARK, "淘宝", "示例旺旺", "13800000000", "华东", "示例-001,示例-002", "3", "2026-01-15",
             "示例行，导入前请删除", "微信：example"};
 
     public ResponseEntity<byte[]> exportCustomers(Long shopId, String wangwang, String region) {
         List<CustomerRequest> rows = customerService.listAll(shopId, wangwang, region);
         Map<Long, String> codeMap = productCodeMap();
+        Map<String, String> platformLabels = labelMap("ec_platform");
         Workbook wb = new XSSFWorkbook();
         Styles styles = new Styles(wb);
         Sheet sheet = wb.createSheet("客户");
@@ -190,7 +191,8 @@ public class EcExcelService {
                 codes.append(codeMap.getOrDefault(productId, String.valueOf(productId)));
             }
             writeRow(sheet, r++, new Object[]{
-                    row.getShopName(), row.getWangwang(), row.getContact(), row.getRegion(), codes.toString(),
+                    row.getShopName(), platformLabels.getOrDefault(row.getShopPlatform(), row.getShopPlatform()),
+                    row.getWangwang(), row.getContact(), row.getRegion(), codes.toString(),
                     row.getRepurchaseCount(), row.getPayDate() == null ? null : row.getPayDate().toString(),
                     row.getRemark(), row.getRealContact()}, styles);
         }
@@ -207,14 +209,13 @@ public class EcExcelService {
         List<SheetRow> rows = read(file, "店铺");
         ImportResult result = new ImportResult();
         result.setTotal(rows.size());
-        Map<String, EcShop> shops = shopService.mapByName();
+        Map<String, List<EcShop>> shopsByName = shopMapByName();
+        Map<String, String> platformCodes = platformCodeMap();
         Map<String, EcProduct> products = productService.mapByCode();
         List<EcCustomer> pending = new ArrayList<>();
         for (SheetRow row : rows) {
-            EcShop shop = shops.get(row.get("店铺"));
-            if (shop == null) {
-                row.error("店铺「" + row.get("店铺") + "」不存在");
-            } else if (!EcLookupService.STATUS_ENABLED.equals(shop.getStatus())) {
+            EcShop shop = resolveShop(row, shopsByName, platformCodes);
+            if (shop != null && !EcLookupService.STATUS_ENABLED.equals(shop.getStatus())) {
                 row.error("店铺「" + shop.getShopName() + "」已停用");
             }
             List<Long> productIds = new ArrayList<>();
@@ -256,9 +257,9 @@ public class EcExcelService {
     // =====================================================================
 
     private static final String[] ORDER_HEADERS = {
-            "店铺", "产品编码", "链接", "项目内容", "执行内容", "执行状态", "优先级", "截止日期", "责任人", "备注"};
+            "店铺", "平台", "产品编码", "链接", "项目内容", "执行内容", "执行状态", "优先级", "截止日期", "责任人", "备注"};
     private static final String[] ORDER_EXAMPLE = {
-            EXAMPLE_MARK, "示例-001", "https://item.example.com/1", "图片优化", "主图换成白底图", "待处理", "中",
+            EXAMPLE_MARK, "淘宝", "示例-001", "https://item.example.com/1", "图片优化", "主图换成白底图", "待处理", "中",
             "2026-12-31", "zhangsan", "示例行，导入前请删除"};
 
     public ResponseEntity<byte[]> exportWorkOrders(Long shopId, Long productId, Long typeId, String status,
@@ -268,6 +269,7 @@ public class EcExcelService {
                 assigneeId, dueBegin, dueEnd);
         Map<String, String> statusLabels = labelMap(DICT_STATUS);
         Map<String, String> priorityLabels = labelMap(DICT_PRIORITY);
+        Map<String, String> platformLabels = labelMap("ec_platform");
         Workbook wb = new XSSFWorkbook();
         Styles styles = new Styles(wb);
         Sheet sheet = wb.createSheet("工单");
@@ -275,7 +277,8 @@ public class EcExcelService {
         int r = 1;
         for (WorkOrderRequest row : rows) {
             writeRow(sheet, r++, new Object[]{
-                    row.getShopName(), row.getProductCode(), row.getLink(), row.getTypeName(), row.getContent(),
+                    row.getShopName(), platformLabels.getOrDefault(row.getShopPlatform(), row.getShopPlatform()),
+                    row.getProductCode(), row.getLink(), row.getTypeName(), row.getContent(),
                     statusLabels.getOrDefault(row.getStatus(), row.getStatus()),
                     priorityLabels.getOrDefault(row.getPriority(), row.getPriority()),
                     row.getDueDate() == null ? null : row.getDueDate().toString(),
@@ -294,7 +297,8 @@ public class EcExcelService {
         List<SheetRow> rows = read(file, "店铺", "产品编码", "项目内容");
         ImportResult result = new ImportResult();
         result.setTotal(rows.size());
-        Map<String, EcShop> shops = shopService.mapByName();
+        Map<String, List<EcShop>> shopsByName = shopMapByName();
+        Map<String, String> platformCodes = platformCodeMap();
         Map<String, EcProduct> products = productService.mapByCode();
         Map<String, EcTaskType> types = taskTypeService.mapByName();
         Map<String, Long> users = userNameMap();
@@ -302,10 +306,8 @@ public class EcExcelService {
         Map<String, String> priorityValues = valueMap(DICT_PRIORITY);
         List<WorkOrderRequest> pending = new ArrayList<>();
         for (SheetRow row : rows) {
-            EcShop shop = shops.get(row.get("店铺"));
-            if (shop == null) {
-                row.error("店铺「" + row.get("店铺") + "」不存在");
-            } else if (!EcLookupService.STATUS_ENABLED.equals(shop.getStatus())) {
+            EcShop shop = resolveShop(row, shopsByName, platformCodes);
+            if (shop != null && !EcLookupService.STATUS_ENABLED.equals(shop.getStatus())) {
                 row.error("店铺「" + shop.getShopName() + "」已停用");
             }
             EcProduct product = products.get(row.get("产品编码"));
@@ -385,6 +387,63 @@ public class EcExcelService {
             map.put(product.getProductId(), product.getProductCode());
         }
         return map;
+    }
+
+    private Map<String, List<EcShop>> shopMapByName() {
+        Map<String, List<EcShop>> map = new HashMap<>();
+        for (EcShop shop : shopService.listAll()) {
+            map.computeIfAbsent(shop.getShopName(), key -> new ArrayList<>()).add(shop);
+        }
+        return map;
+    }
+
+    /** 平台列兼容字典标签（淘宝）和字典值（taobao）。 */
+    private Map<String, String> platformCodeMap() {
+        Map<String, String> map = new HashMap<>();
+        for (EcOption option : lookupService.dict("ec_platform")) {
+            map.put(option.getLabel(), option.getCode());
+            map.put(option.getCode(), option.getCode());
+        }
+        return map;
+    }
+
+    /** 按店铺名匹配；同名跨平台时用平台列区分，旧模板未填平台且只有一条时也能匹配。 */
+    private EcShop resolveShop(SheetRow row, Map<String, List<EcShop>> shopsByName,
+                               Map<String, String> platformCodes) {
+        String name = row.get("店铺");
+        List<EcShop> candidates = shopsByName.get(name);
+        if (candidates == null || candidates.isEmpty()) {
+            row.error("店铺「" + name + "」不存在");
+            return null;
+        }
+        String platformText = row.text("平台");
+        if (platformText == null) {
+            if (candidates.size() > 1) {
+                row.error("店铺「" + name + "」存在多个平台，请填写平台");
+                return null;
+            }
+            return candidates.get(0);
+        }
+        String platform = platformCodes.get(platformText);
+        if (platform == null) {
+            row.error("平台「" + platformText + "」无法识别，请填写字典中的平台名称");
+            return null;
+        }
+        List<EcShop> matched = new ArrayList<>();
+        for (EcShop shop : candidates) {
+            if (platform.equals(shop.getPlatform())) {
+                matched.add(shop);
+            }
+        }
+        if (matched.isEmpty()) {
+            row.error("平台「" + platformText + "」下没有店铺「" + name + "」");
+            return null;
+        }
+        if (matched.size() > 1) {
+            row.error("店铺「" + name + "」存在多条重复记录，请先整理店铺");
+            return null;
+        }
+        return matched.get(0);
     }
 
     /** 昵称和用户名都能匹配到用户。 */

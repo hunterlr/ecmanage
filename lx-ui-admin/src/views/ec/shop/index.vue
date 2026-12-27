@@ -12,6 +12,26 @@
             @clear="handleSearch"
           />
         </el-form-item>
+        <el-form-item :label="t('page.ec.common.subjectType')">
+          <DictSelect
+            v-model="query.subjectType"
+            dict-type="ec_subject_type"
+            :placeholder="t('page.ec.common.subjectTypePlaceholder')"
+            width="130px"
+          />
+        </el-form-item>
+        <el-form-item :label="t('page.ec.common.subject')">
+          <el-select
+            v-model="query.subjectId"
+            clearable
+            filterable
+            :placeholder="t('page.ec.common.subjectPlaceholder')"
+            style="width: 180px"
+            @change="handleSearch"
+          >
+            <el-option v-for="item in filterSubjectOptions" :key="item.id" :label="item.name" :value="item.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item :label="t('page.ec.common.platform')">
           <DictSelect v-model="query.platform" dict-type="ec_platform" width="140px" />
         </el-form-item>
@@ -37,7 +57,15 @@
       </div>
 
       <el-table v-loading="loading" :data="rows" border stripe row-key="shopId">
-        <el-table-column prop="shopName" :label="t('page.ec.common.shopName')" min-width="160" />
+        <el-table-column prop="shopName" :label="t('page.ec.common.shopName')" min-width="160" show-overflow-tooltip />
+        <el-table-column :label="t('page.ec.common.subjectType')" width="100" align="center">
+          <template #default="{ row }">
+            <DictTag :value="row.subjectType" dict-type="ec_subject_type" />
+          </template>
+        </el-table-column>
+        <el-table-column prop="subjectName" :label="t('page.ec.common.subject')" min-width="140" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.subjectName || '-' }}</template>
+        </el-table-column>
         <el-table-column prop="platform" :label="t('page.ec.common.platform')" width="110" align="center">
           <template #default="{ row }">
             <DictTag :value="row.platform" dict-type="ec_platform" />
@@ -100,14 +128,33 @@
     <el-dialog
       v-model="dialogVisible"
       :title="isEdit ? t('page.ec.common.editTitle', { title: t('page.ec.shop.title') }) : t('page.ec.common.addTitle', { title: t('page.ec.shop.title') })"
-      width="520px"
+      width="540px"
       append-to-body
       destroy-on-close
       @closed="handleDialogClosed"
     >
-      <el-form ref="formRef" v-loading="dialogLoading" :model="form" :rules="rules" label-width="90px">
+      <el-form ref="formRef" v-loading="dialogLoading" :model="form" :rules="rules" label-width="110px">
         <el-form-item :label="t('page.ec.common.shopName')" prop="shopName">
           <el-input v-model="form.shopName" maxlength="100" show-word-limit :placeholder="t('page.ec.shop.namePlaceholder')" />
+        </el-form-item>
+        <el-form-item :label="t('page.ec.common.subjectType')" prop="subjectType">
+          <el-radio-group v-model="form.subjectType" @change="handleSubjectTypeChange">
+            <el-radio-button value="1">{{ t('dict.ec_subject_type.1') }}</el-radio-button>
+            <el-radio-button value="2">{{ t('dict.ec_subject_type.2') }}</el-radio-button>
+            <el-radio-button value="3">{{ t('dict.ec_subject_type.3') }}</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item :label="t('page.ec.common.subject')" prop="subjectId">
+          <el-select
+            v-model="form.subjectId"
+            filterable
+            :loading="subjectOptionsLoading"
+            :disabled="!form.subjectType"
+            :placeholder="form.subjectType ? t('page.ec.common.subjectPlaceholder') : t('page.ec.shop.subjectTypePlaceholder')"
+            style="width: 100%"
+          >
+            <el-option v-for="item in subjectOptions" :key="item.id" :label="item.name" :value="item.id" />
+          </el-select>
         </el-form-item>
         <el-form-item :label="t('page.ec.common.platform')" prop="platform">
           <DictSelect v-model="form.platform" dict-type="ec_platform" />
@@ -136,7 +183,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/store/auth'
@@ -147,22 +194,57 @@ import { useQueryState } from '@/composables/useQueryState'
 import {
   addShop,
   changeShopStatus,
+  companyOptions,
   deleteShop,
   getShop,
   listShops,
+  personalOptions,
   updateShop
 } from '@/api/ec'
 
-/** 店铺管理：启用的店铺才能用于新建工单和客户。 */
+/** 店铺管理：新建必须选择启用中的主体；停用主体会联动停用其下店铺。 */
 const { t } = useI18n()
 const auth = useAuthStore()
 const canChangeStatus = computed(() => auth.hasPermission('platform:ec:shop:edit'))
 
-const query = useQueryState('ec:shop', { pageNum: 1, pageSize: 10, shopName: '', platform: '', status: '' })
+const query = useQueryState('ec:shop', {
+  pageNum: 1,
+  pageSize: 10,
+  shopName: '',
+  subjectType: '',
+  subjectId: '',
+  platform: '',
+  status: ''
+})
 
 const loading = ref(false)
 const rows = ref([])
 const total = ref(0)
+
+/* 筛选用的主体候选 */
+const companyFilterList = ref([])
+const personalFilterList = ref([])
+const filterSubjectOptions = computed(() => {
+  const companies = companyFilterList.value.map((item) => ({
+    id: String(item.companyId),
+    name: item.companyName,
+    type: '3'
+  }))
+  const personals = personalFilterList.value.map((item) => ({
+    id: String(item.personalId),
+    name: item.name,
+    type: item.subjectType
+  }))
+  const all = [...companies, ...personals]
+  return query.subjectType ? all.filter((item) => item.type === query.subjectType) : all
+})
+
+watch(
+  () => query.subjectType,
+  () => {
+    query.subjectId = ''
+  }
+)
 
 async function loadList() {
   loading.value = true
@@ -171,6 +253,8 @@ async function loadList() {
       pageNum: query.pageNum,
       pageSize: query.pageSize,
       shopName: query.shopName || undefined,
+      subjectType: query.subjectType || undefined,
+      subjectId: query.subjectId || undefined,
       platform: query.platform || undefined,
       status: query.status || undefined
     })
@@ -187,11 +271,15 @@ function handleSearch() {
 }
 
 function handleReset() {
-  Object.assign(query, { pageNum: 1, shopName: '', platform: '', status: '' })
+  Object.assign(query, { pageNum: 1, shopName: '', subjectType: '', subjectId: '', platform: '', status: '' })
   loadList()
 }
 
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  companyOptions(true).then((data) => (companyFilterList.value = data || []))
+  personalOptions(undefined, true).then((data) => (personalFilterList.value = data || []))
+})
 
 function openUrl(url) {
   window.open(url, '_blank', 'noopener')
@@ -219,11 +307,57 @@ const isEdit = ref(false)
 const editingId = ref('')
 const formRef = ref(null)
 
-const emptyForm = () => ({ shopName: '', platform: '', url: '', owner: '', enabled: true, remark: '' })
+const emptyForm = () => ({
+  shopName: '',
+  subjectType: '',
+  subjectId: '',
+  platform: '',
+  url: '',
+  owner: '',
+  enabled: true,
+  remark: ''
+})
 const form = reactive(emptyForm())
+
+const subjectOptions = ref([])
+const subjectOptionsLoading = ref(false)
+let subjectRequestId = 0
+
+async function loadSubjectOptions(subjectType, keep) {
+  const requestId = ++subjectRequestId
+  subjectOptions.value = []
+  if (!subjectType) return
+  subjectOptionsLoading.value = true
+  try {
+    let list = []
+    if (subjectType === '3') {
+      const data = await companyOptions()
+      list = (data || []).map((item) => ({ id: String(item.companyId), name: item.companyName }))
+    } else {
+      const data = await personalOptions(subjectType)
+      list = (data || []).map((item) => ({ id: String(item.personalId), name: item.name }))
+    }
+    if (requestId !== subjectRequestId) return
+    subjectOptions.value = list
+    if (keep && keep.id && !subjectOptions.value.some((item) => item.id === keep.id)) {
+      subjectOptions.value.unshift(keep)
+    }
+  } finally {
+    if (requestId === subjectRequestId) {
+      subjectOptionsLoading.value = false
+    }
+  }
+}
+
+function handleSubjectTypeChange() {
+  form.subjectId = ''
+  loadSubjectOptions(form.subjectType)
+}
 
 const rules = computed(() => ({
   shopName: [{ required: true, message: t('page.ec.shop.nameRequired'), trigger: 'blur' }],
+  subjectType: [{ required: true, message: t('page.ec.common.subjectTypeRequired'), trigger: 'change' }],
+  subjectId: [{ required: true, message: t('page.ec.common.subjectRequired'), trigger: 'change' }],
   platform: [{ required: true, message: t('page.ec.common.platformRequired'), trigger: 'change' }],
   url: [
     {
@@ -240,6 +374,9 @@ const rules = computed(() => ({
 }))
 
 function resetForm() {
+  subjectRequestId++
+  subjectOptions.value = []
+  subjectOptionsLoading.value = false
   Object.assign(form, emptyForm())
   editingId.value = ''
   isEdit.value = false
@@ -254,8 +391,11 @@ async function openEdit(row) {
   resetForm()
   isEdit.value = true
   editingId.value = row.shopId
+  const initialType = row.subjectType || '1'
   Object.assign(form, {
     shopName: row.shopName,
+    subjectType: initialType,
+    subjectId: row.subjectId ? String(row.subjectId) : '',
     platform: row.platform,
     url: row.url || '',
     owner: row.owner || '',
@@ -266,14 +406,21 @@ async function openEdit(row) {
   dialogLoading.value = true
   try {
     const detail = await getShop(row.shopId)
+    const detailType = detail.subjectType || '1'
     Object.assign(form, {
       shopName: detail.shopName,
+      subjectType: detailType,
+      subjectId: detail.subjectId ? String(detail.subjectId) : '',
       platform: detail.platform,
       url: detail.url || '',
       owner: detail.owner || '',
       enabled: detail.status === '0',
       remark: detail.remark || ''
     })
+    const keep = detail.subjectId
+      ? { id: String(detail.subjectId), name: detail.subjectName || `#${detail.subjectId}` }
+      : null
+    await loadSubjectOptions(detailType, keep)
   } finally {
     dialogLoading.value = false
   }
@@ -290,6 +437,8 @@ async function submitForm() {
     try {
       const payload = {
         shopName: form.shopName.trim(),
+        subjectType: form.subjectType,
+        subjectId: form.subjectId,
         platform: form.platform,
         url: form.url.trim() || null,
         owner: form.owner.trim() || null,

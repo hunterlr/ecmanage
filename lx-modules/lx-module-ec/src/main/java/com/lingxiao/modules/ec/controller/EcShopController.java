@@ -38,8 +38,10 @@ public class EcShopController {
                                       @RequestParam(defaultValue = "10") long pageSize,
                                       @RequestParam(required = false) String shopName,
                                       @RequestParam(required = false) String platform,
-                                      @RequestParam(required = false) String status) {
-        return R.ok(shopService.page(pageNum, pageSize, shopName, platform, status));
+                                      @RequestParam(required = false) String status,
+                                      @RequestParam(required = false) String subjectType,
+                                      @RequestParam(required = false) Long subjectId) {
+        return R.ok(shopService.page(pageNum, pageSize, shopName, platform, status, subjectType, subjectId));
     }
 
     /** 下拉用：全部启用的店铺。 */

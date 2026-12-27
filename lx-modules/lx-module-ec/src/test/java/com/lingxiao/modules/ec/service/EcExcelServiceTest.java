@@ -66,11 +66,9 @@ class EcExcelServiceTest {
                 lookupService);
 
         when(productService.mapByCode()).thenReturn(new HashMap<String, EcProduct>());
-        EcShop shop = new EcShop();
-        shop.setShopId(11L);
-        shop.setShopName("测试店铺");
-        shop.setStatus("0");
-        when(shopService.mapByName()).thenReturn(map("测试店铺", shop));
+        when(shopService.listAll()).thenReturn(Arrays.asList(shop(11L, "测试店铺", "taobao", "0")));
+        when(lookupService.dict("ec_platform")).thenReturn(Arrays.asList(
+                option("taobao", "淘宝"), option("tmall", "天猫")));
         EcTaskType type = new EcTaskType();
         type.setTypeId(13L);
         type.setTypeName("图片优化");
@@ -216,13 +214,8 @@ class EcExcelServiceTest {
         assertThat(customer.getPayDate()).isEqualTo(LocalDate.of(2026, 1, 15));
         assertThat(customer.getRepurchaseCount()).isEqualTo(3);
 
-        EcShop disabled = new EcShop();
-        disabled.setShopId(12L);
-        disabled.setShopName("停用店铺");
-        disabled.setStatus("1");
-        Map<String, EcShop> shops = new HashMap<>(shopService.mapByName());
-        shops.put("停用店铺", disabled);
-        when(shopService.mapByName()).thenReturn(shops);
+        EcShop disabled = shop(12L, "停用店铺", "taobao", "1");
+        when(shopService.listAll()).thenReturn(Arrays.asList(shop(11L, "测试店铺", "taobao", "0"), disabled));
         MockMultipartFile bad = workbook(new String[][]{
                 {"店铺"}, {"停用店铺"}, {"不存在的店铺"},
         });
@@ -233,6 +226,36 @@ class EcExcelServiceTest {
         assertThat(failed.getErrors()).hasSize(2);
         assertThat(failed.getErrors().get(0)).contains("已停用");
         assertThat(failed.getErrors().get(1)).contains("不存在");
+    }
+
+    @Test
+    @DisplayName("客户导入：同名店铺按平台列区分，未填平台且有多条时报错")
+    void matchesShopByPlatform() {
+        when(productService.mapByCode()).thenReturn(map("CP-001", product(1L, "CP-001")));
+        when(shopService.listAll()).thenReturn(Arrays.asList(
+                shop(11L, "同名店铺", "taobao", "0"), shop(12L, "同名店铺", "tmall", "0")));
+        MockMultipartFile ok = workbook(new String[][]{
+                {"店铺", "平台", "旺旺号", "关联产品"},
+                {"同名店铺", "天猫", "ww02", "CP-001"},
+                {"同名店铺", "taobao", "ww03", "CP-001"},
+        });
+
+        EcExcelService.ImportResult result = service.importCustomers(ok);
+
+        assertThat(result.getSuccess()).isEqualTo(2);
+        ArgumentCaptor<List<EcCustomer>> captor = listCaptor();
+        verify(customerService).insertBatch(captor.capture());
+        assertThat(captor.getValue().get(0).getShopId()).isEqualTo(12L);
+        assertThat(captor.getValue().get(1).getShopId()).isEqualTo(11L);
+
+        MockMultipartFile ambiguous = workbook(new String[][]{
+                {"店铺", "旺旺号", "关联产品"},
+                {"同名店铺", "ww04", "CP-001"},
+        });
+        EcExcelService.ImportResult failed = service.importCustomers(ambiguous);
+        assertThat(failed.getSuccess()).isZero();
+        assertThat(failed.getErrors()).hasSize(1);
+        assertThat(failed.getErrors().get(0)).contains("多个平台");
     }
 
     /* ==================== 工单 ==================== */
@@ -264,6 +287,33 @@ class EcExcelServiceTest {
     }
 
     @Test
+    @DisplayName("工单导出：包含平台列，值显示为字典标签")
+    void exportsWorkOrderPlatform() throws Exception {
+        WorkOrderRequest row = new WorkOrderRequest();
+        row.setShopName("测试店铺");
+        row.setShopPlatform("taobao");
+        row.setProductCode("CP-001");
+        row.setTypeName("图片优化");
+        row.setStatus("0");
+        row.setPriority("2");
+        when(orderService.listAll(org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.isNull()))
+                .thenReturn(Arrays.asList(row));
+
+        byte[] bytes = service.exportWorkOrders(null, null, null, null, null, null, null, null, null).getBody();
+
+        Workbook wb = WorkbookFactory.create(new java.io.ByteArrayInputStream(bytes));
+        Sheet sheet = wb.getSheetAt(0);
+        assertThat(cell(sheet, 0, 0)).isEqualTo("店铺");
+        assertThat(cell(sheet, 0, 1)).isEqualTo("平台");
+        assertThat(cell(sheet, 1, 1)).isEqualTo("淘宝");
+        wb.close();
+    }
+
+    @Test
     @DisplayName("工单导入：停用的产品、未知的状态文字、未知责任人都会报错")
     void rejectsBadWorkOrderRows() {
         EcProduct disabled = product(2L, "CP-002");
@@ -290,6 +340,15 @@ class EcExcelServiceTest {
         Map<String, T> map = new HashMap<>();
         map.put(key, value);
         return map;
+    }
+
+    private static EcShop shop(Long id, String name, String platform, String status) {
+        EcShop shop = new EcShop();
+        shop.setShopId(id);
+        shop.setShopName(name);
+        shop.setPlatform(platform);
+        shop.setStatus(status);
+        return shop;
     }
 
     private static EcOption option(String code, String label) {

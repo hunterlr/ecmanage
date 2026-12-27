@@ -37,6 +37,9 @@ public class CustomerRequest {
     /** 列表 / 详情返回用 */
     private String shopName;
 
+    /** 店铺所属平台，前后端展示和 Excel 导出用 */
+    private String shopPlatform;
+
     private List<String> productNames;
 
     private Long createBy;

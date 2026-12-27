@@ -3,8 +3,13 @@
     <div class="page-card">
       <el-form :inline="true" :model="query" class="search-form" @submit.prevent>
         <el-form-item :label="t('page.ec.common.shop')">
-          <el-select v-model="query.shopId" clearable filterable style="width: 180px" @change="handleSearch">
-            <el-option v-for="shop in shops" :key="shop.shopId" :label="shop.shopName" :value="shop.shopId" />
+          <el-select v-model="query.shopId" clearable filterable style="width: 220px" @change="handleSearch">
+            <el-option
+              v-for="shop in shops"
+              :key="shop.shopId"
+              :label="shopLabel(shop.shopName, shop.platform, platformOptions)"
+              :value="shop.shopId"
+            />
           </el-select>
         </el-form-item>
         <el-form-item :label="t('page.ec.customer.wangwang')">
@@ -39,7 +44,9 @@
 
       <el-table v-loading="loading" :data="rows" border stripe row-key="customerId">
         <el-table-column :label="t('page.ec.common.seq')" width="60" align="center" :index="seqIndex" type="index" />
-        <el-table-column prop="shopName" :label="t('page.ec.common.shop')" min-width="140" />
+        <el-table-column prop="shopName" :label="t('page.ec.common.shop')" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">{{ shopLabel(row.shopName, row.shopPlatform, platformOptions) }}</template>
+        </el-table-column>
         <el-table-column prop="wangwang" :label="t('page.ec.customer.wangwang')" min-width="130">
           <template #default="{ row }">{{ row.wangwang || '-' }}</template>
         </el-table-column>
@@ -111,7 +118,12 @@
       <el-form ref="formRef" v-loading="dialogLoading" :model="form" :rules="rules" label-width="100px">
         <el-form-item :label="t('page.ec.common.shop')" prop="shopId">
           <el-select v-model="form.shopId" filterable style="width: 100%">
-            <el-option v-for="shop in enabledShops" :key="shop.shopId" :label="shop.shopName" :value="shop.shopId" />
+            <el-option
+              v-for="shop in enabledShops"
+              :key="shop.shopId"
+              :label="shopLabel(shop.shopName, shop.platform, platformOptions)"
+              :value="shop.shopId"
+            />
           </el-select>
         </el-form-item>
         <el-row :gutter="16">
@@ -178,6 +190,7 @@
       import-url="/admin/ec/customer/import"
       template-url="/admin/ec/customer/template"
       :template-name="t('page.ec.customer.title')"
+      :tip="t('page.ec.customer.importTip')"
       @done="loadList"
     />
   </div>
@@ -189,7 +202,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { Download, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import EcImportDialog from '@/components/ec/EcImportDialog.vue'
+import { listDictDataOptions } from '@/api/dict'
 import { useQueryState } from '@/composables/useQueryState'
+import { shopLabel } from '@/utils/ec-format'
 import {
   addCustomer,
   deleteCustomer,
@@ -213,6 +228,7 @@ const total = ref(0)
 /* 下拉数据：筛选用全部店铺，表单里只能选启用的 */
 const shops = ref([])
 const products = ref([])
+const platformOptions = ref([])
 const enabledShops = computed(() => shops.value.filter((shop) => shop.status === '0'))
 
 function filterParams() {
@@ -385,7 +401,12 @@ async function handleDelete(row) {
 
 onMounted(async () => {
   // 筛选要能选到已停用的店铺（它们名下可能还有客户），所以取全部店铺而不是下拉接口
-  await Promise.all([loadList(), listShops({ pageNum: 1, pageSize: 100 }).then((data) => (shops.value = data.records || [])), productOptions().then((data) => (products.value = data || []))])
+  await Promise.all([
+    loadList(),
+    listShops({ pageNum: 1, pageSize: 100 }).then((data) => (shops.value = data.records || [])),
+    productOptions().then((data) => (products.value = data || [])),
+    listDictDataOptions('ec_platform').then((data) => (platformOptions.value = data || []))
+  ])
 })
 </script>
 

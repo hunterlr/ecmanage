@@ -30,6 +30,54 @@ export function changeShopStatus(shopId, status) {
   return http.put(`${base}/shop/${shopId}/status`, null, { params: { status } })
 }
 
+/* ==================== 公司 ==================== */
+export function listCompanies(params) {
+  return http.get(`${base}/company/list`, { params })
+}
+export function companyOptions(includeDisabled) {
+  return http.get(`${base}/company/options`, { params: { includeDisabled: includeDisabled || undefined } })
+}
+export function getCompany(companyId) {
+  return http.get(`${base}/company/${companyId}`)
+}
+export function addCompany(data) {
+  return http.post(`${base}/company`, data)
+}
+export function updateCompany(companyId, data) {
+  return http.put(`${base}/company/${companyId}`, data)
+}
+export function deleteCompany(companyId) {
+  return http.delete(`${base}/company/${companyId}`)
+}
+export function changeCompanyStatus(companyId, status) {
+  return http.put(`${base}/company/${companyId}/status`, null, { params: { status } })
+}
+
+/* ==================== 个人 / 个体户 ==================== */
+export function listPersonals(params) {
+  return http.get(`${base}/personal/list`, { params })
+}
+export function personalOptions(subjectType, includeDisabled) {
+  return http.get(`${base}/personal/options`, {
+    params: { subjectType: subjectType || undefined, includeDisabled: includeDisabled || undefined }
+  })
+}
+export function getPersonal(personalId) {
+  return http.get(`${base}/personal/${personalId}`)
+}
+export function addPersonal(data) {
+  return http.post(`${base}/personal`, data)
+}
+export function updatePersonal(personalId, data) {
+  return http.put(`${base}/personal/${personalId}`, data)
+}
+export function deletePersonal(personalId) {
+  return http.delete(`${base}/personal/${personalId}`)
+}
+export function changePersonalStatus(personalId, status) {
+  return http.put(`${base}/personal/${personalId}/status`, null, { params: { status } })
+}
+
 /* ==================== 任务类型 ==================== */
 export function listTaskTypes(params) {
   return http.get(`${base}/tasktype/list`, { params })
